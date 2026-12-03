@@ -1,0 +1,25 @@
+# EVOX-AI Data Foundation Configuration
+
+paths:
+  data_root: "data"
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  manifests_dir: "data/manifests"
+  default_manifest: "data/manifests/manifest.jsonl"
+
+splits:
+  train_ratio: 0.70
+  val_ratio: 0.15
+  test_ratio: 0.15
+  seed: 42
+  group_aware: true
+
+loaders:
+  image:
+    color_mode: "RGB"
+  audio:
+    target_sample_rate: null  # null preserves original sample rate
+  text:
+    encoding: "utf-8"
+  video:
+    num_frames: 16

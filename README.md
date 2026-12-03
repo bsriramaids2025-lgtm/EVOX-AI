@@ -121,6 +121,14 @@ logger.info("Initialized EVOX-AI")
 - **Encoders (`evox.encoders`):** `BaseImageEncoder`, `BaseAudioEncoder`, `BaseTextEncoder`, and `BaseVideoEncoder` define the abstract `encode(inputs) -> torch.Tensor` contract returning `(batch_size, embedding_dim)` representations.
 - **Memory (`evox.memory`):** `BaseExperienceMemory` defines the abstract `store(experience)`, `retrieve(query, top_k)`, and `clear()` contract for future continual learning and experience replay.
 
+## Data Foundation & Evaluation (Sprint 04)
+
+- **Schema & Validation (`evox.data.schemas`, `evox.data.validation`):** Unified `MultimodalSample` dataclass and `validate_manifest()` for manifest records, duplicate IDs, and optional file existence checks.
+- **Registry & Splits (`evox.data.registry`, `evox.data.splits`):** `DatasetRegistry` for dataset metadata and `split_samples()` for deterministic, group-aware train/val/test splitting.
+- **Modality Loaders (`evox.data.loaders`):** `load_image`, `load_audio`, `load_text`, and lazy-backend `load_video_frames` / `inspect_video_metadata`.
+- **Evaluation (`evox.evaluation`):** `compute_classification_metrics()` and `ClassificationEvaluationProtocol` with `EvaluationMetadata`.
+- **Docs:** See [DATASET_GUIDE.md](docs/DATASET_GUIDE.md) and [EVALUATION_PROTOCOL.md](docs/EVALUATION_PROTOCOL.md).
+
 ## Development Workflow
 
 - **Primary Implementation:** Antigravity
