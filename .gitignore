@@ -1,6 +1,45 @@
+# Virtual environments
 .venv/
+venv/
+env/
+
+# Python cache & build artifacts
 __pycache__/
 *.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Testing & linting caches
 .pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Jupyter
 .ipynb_checkpoints/
+
+# Environment & secrets
 .env
+.env.*
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Data & experiment outputs (keep directory structure)
+data/raw/**/*
+!data/raw/**/.gitkeep
+data/processed/**/*
+!data/processed/**/.gitkeep
+experiments/**/*
+!experiments/**/.gitkeep
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.safetensors

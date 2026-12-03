@@ -1,0 +1,7 @@
+# EVOX-AI Development & Testing Dependencies
+pytest==9.2.0
+debugpy==1.8.22
+jupyter==1.1.1
+jupyterlab==4.6.6
+ipykernel==7.4.0
+ipywidgets==8.1.9
