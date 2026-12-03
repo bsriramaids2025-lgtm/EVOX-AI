@@ -75,8 +75,51 @@ EVOX-AI/
 ## Running Tests
 
 ```powershell
-pytest
+pytest -v
 ```
+
+## Core Infrastructure (Sprint 03)
+
+EVOX-AI provides foundational utilities for configuration, reproducibility, device management, logging, and abstract modality/memory interfaces:
+
+### Configuration (`evox.utils.config`)
+
+```python
+from evox.utils import load_config
+
+cfg = load_config("configs/default.yaml", overrides={"project": {"seed": 123}})
+```
+
+### Reproducibility (`evox.utils.reproducibility`)
+
+```python
+from evox.utils import set_seed
+
+set_seed(seed=42, deterministic=True)
+```
+
+### Device Management (`evox.utils.device`)
+
+```python
+from evox.utils import get_device_info, select_device
+
+device = select_device("auto")  # "auto" | "cpu" | "cuda"
+info = get_device_info(device)
+```
+
+### Logging (`evox.utils.logging`)
+
+```python
+from evox.utils import get_logger
+
+logger = get_logger("training", level="INFO", log_file="experiments/logs/run.log")
+logger.info("Initialized EVOX-AI")
+```
+
+### Modality & Experience Memory Interfaces
+
+- **Encoders (`evox.encoders`):** `BaseImageEncoder`, `BaseAudioEncoder`, `BaseTextEncoder`, and `BaseVideoEncoder` define the abstract `encode(inputs) -> torch.Tensor` contract returning `(batch_size, embedding_dim)` representations.
+- **Memory (`evox.memory`):** `BaseExperienceMemory` defines the abstract `store(experience)`, `retrieve(query, top_k)`, and `clear()` contract for future continual learning and experience replay.
 
 ## Development Workflow
 

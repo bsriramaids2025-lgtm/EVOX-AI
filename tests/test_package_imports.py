@@ -1,6 +1,12 @@
 import importlib
 import pytest
 
+import evox
+
+
+def test_evox_version() -> None:
+    assert evox.__version__ == "0.1.0"
+
 
 @pytest.mark.parametrize(
     "module_name",

@@ -1,0 +1,42 @@
+project:
+  name: "EVOX-AI"
+  version: "0.1.0"
+  seed: 42
+  deterministic: false
+
+device:
+  preference: "auto" # auto | cpu | cuda
+
+logging:
+  level: "INFO"
+  log_dir: "experiments/logs"
+  log_to_file: false
+
+paths:
+  data_dir: "data"
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  manifests_dir: "data/manifests"
+  experiments_dir: "experiments"
+
+experiment:
+  name: "baseline"
+  output_dir: "experiments/baseline"
+
+modalities:
+  image:
+    enabled: true
+    embedding_dim: 256
+    input_size: [224, 224]
+  audio:
+    enabled: true
+    embedding_dim: 256
+    sample_rate: 16000
+  text:
+    enabled: true
+    embedding_dim: 256
+    max_length: 128
+  video:
+    enabled: true
+    embedding_dim: 256
+    num_frames: 16
