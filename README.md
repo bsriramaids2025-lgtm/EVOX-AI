@@ -27,13 +27,14 @@ EVOX-AI/
 ├── .gitignore
 ├── pyproject.toml
 ├── requirements.txt
+├── requirements-gpu.txt
 └── requirements-dev.txt
 ```
 
 ## Environment Requirements
 
 - **OS:** Windows 10/11 (primary), Linux/macOS compatible
-- **Python:** `3.11.15` (`>=3.11,<3.12`)
+- **Python:** `3.11`–`3.13` supported (`>=3.11,<3.14`); the local suite is run with `3.11.15`.
 - **PyTorch Stack (CPU):**
   - `torch==2.11.0+cpu`
   - `torchvision==0.26.0+cpu`
@@ -71,6 +72,24 @@ EVOX-AI/
    ```powershell
    pip install -e . --no-deps
    ```
+
+### Colab / Kaggle GPU Environment
+
+`requirements-gpu.txt` does not declare or replace `torch`, `torchvision`, or `torchaudio`.
+The project metadata supports Python 3.11–3.13. Keep the notebook's existing CUDA PyTorch stack and install the project dependencies with:
+
+```bash
+pip install -r requirements-gpu.txt
+pip install -e . --no-deps
+```
+
+For AG News Parquet ingestion, install the optional extra:
+
+```bash
+pip install -e ".[ag_news]"
+```
+
+The optional `video` extra installs OpenCV for video decoding: `pip install -e ".[video]"`.
 
 ## Running Tests
 
@@ -121,13 +140,18 @@ logger.info("Initialized EVOX-AI")
 - **Encoders (`evox.encoders`):** `BaseImageEncoder`, `BaseAudioEncoder`, `BaseTextEncoder`, and `BaseVideoEncoder` define the abstract `encode(inputs) -> torch.Tensor` contract returning `(batch_size, embedding_dim)` representations.
 - **Memory (`evox.memory`):** `BaseExperienceMemory` defines the abstract `store(experience)`, `retrieve(query, top_k)`, and `clear()` contract for future continual learning and experience replay.
 
-## Data Foundation & Evaluation (Sprint 04)
+## Data Foundation & Evaluation (Sprints 04–05)
 
 - **Schema & Validation (`evox.data.schemas`, `evox.data.validation`):** Unified `MultimodalSample` dataclass and `validate_manifest()` for manifest records, duplicate IDs, and optional file existence checks.
 - **Registry & Splits (`evox.data.registry`, `evox.data.splits`):** `DatasetRegistry` for dataset metadata and `split_samples()` for deterministic, group-aware train/val/test splitting.
 - **Modality Loaders (`evox.data.loaders`):** `load_image`, `load_audio`, `load_text`, and lazy-backend `load_video_frames` / `inspect_video_metadata`.
 - **Evaluation (`evox.evaluation`):** `compute_classification_metrics()` and `ClassificationEvaluationProtocol` with `EvaluationMetadata`.
-- **Docs:** See [DATASET_GUIDE.md](docs/DATASET_GUIDE.md) and [EVALUATION_PROTOCOL.md](docs/EVALUATION_PROTOCOL.md).
+- **Dataset adapters:** CIFAR-10 Python batches, AG News Parquet, Speech Commands WAV split lists, and UCF101 split protocols 1–3.
+- **Configuration:** `load_benchmark_samples("cifar10")` reads `configs/data.yaml`, returns explicit split lists, and creates validation from the official training partition where the dataset has no official validation split. Official train/test membership stays separate; the configured `subset_limit` also caps test samples. Use `null` for a full test partition.
+- **CIFAR-10 image input:** `CIFAR10Adapter.load_tensors()` and `evox.data.loaders.load_image_sample()` decode indexed images from the pickle archive into `(3, 32, 32)` RGB `uint8` tensors.
+- **Manifests:** A `BenchmarkLoadResult` can save a JSON provenance manifest with `result.save_manifest("data/manifests/run.json", include_checksums=True)`. Checksum calculation reads every referenced source file and can take time for audio/video sets.
+- **License status:** CIFAR-10, AG News, and UCF101 terms are not treated as verified here. Speech Commands v0.02 declares CC BY 4.0; follow its attribution terms. Verify each source's terms before reuse or redistribution.
+- **Docs:** See [DATASET_GUIDE.md](docs/DATASET_GUIDE.md) for directory layouts and [EVALUATION_PROTOCOL.md](docs/EVALUATION_PROTOCOL.md) for split policy.
 
 ## Development Workflow
 

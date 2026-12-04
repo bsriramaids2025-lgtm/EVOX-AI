@@ -50,12 +50,135 @@ entry = registry.get("my_image_ds")
 - **Text (`evox.data.loaders.load_text`):** Loads UTF-8 text files or validates inline text, rejecting empty/whitespace-only content.
 - **Video (`evox.data.loaders.load_video_frames`, `inspect_video_metadata`):** Uses OpenCV (`cv2`) lazily if installed; raises `VideoBackendError` if unavailable without breaking `evox` imports.
 
-## 5. Candidate Datasets & Licensing
+## 5. Selected Benchmark Datasets (Sprint 05)
 
-The following datasets are **candidates only** and have **not** been downloaded, integrated, or validated:
-- **CIFAR-10** (image)
-- **Speech Commands** (audio)
-- **AG News** (text)
-- **UCF101** (video)
+Datasets are not downloaded by EVOX. Acquire them from their source and place the extracted/exported files under the configured `root_dir`. Do not redistribute dataset files unless the applicable source terms permit it.
 
-Before any dataset is downloaded or used, its license, terms of use, and attribution requirements must be verified.
+| Dataset | Source and acquisition | Input format expected by adapter | Official split source | Label representation |
+|---|---|---|---|---|
+| CIFAR-10 | [Official dataset page](https://www.cs.toronto.edu/~kriz/cifar.html); download the Python archive and extract its six batch files into the configured root | Python pickle archive: `data_batch_1` … `data_batch_5`, `test_batch` | Batch filenames | Integer labels 0–9 |
+| Speech Commands v0.02 | [Google dataset card](https://huggingface.co/datasets/google/speech_commands) and [official archive](https://download.tensorflow.org/data/speech_commands_v0.02.tar.gz); extract and set the root to the directory containing the split lists | Class folders containing WAV clips, plus `validation_list.txt` and `testing_list.txt` | Those two lists; remaining clips are train | Word-folder names; `_background_noise_` excluded by default |
+| AG News | [Hugging Face dataset card and files](https://huggingface.co/datasets/fancyzhx/ag_news); obtain the train and test Parquet exports | `text` and `label` shards; split is identified by a `train` / `test` filename prefix or matching split directory | Parquet filename or parent directory | Integer labels 0–3: World, Sports, Business, Sci/Tech |
+| UCF101 | [UCF101 source page](https://www.crcv.ucf.edu/research/data-sets/ucf101/); obtain the videos and official split lists from the dataset page | Class folders of `.avi` files, plus `trainlist0N.txt` and `testlist0N.txt` | Protocol 1, 2, or 3 split files | Class folder names; train list IDs checked against class ordering |
+
+### Acquisition notes and task definitions
+
+- CIFAR-10: extract `cifar-10-python.tar.gz` so `data_batch_1` through `data_batch_5` and `test_batch` are directly under `root_dir`. The adapter consumes the Python archive format, not the binary archive or a class-folder image export.
+- Speech Commands: use the v0.02 archive. Point `root_dir` at the extracted `speech_commands_v0.02` directory that contains `validation_list.txt`, `testing_list.txt`, and the word folders. The adapter preserves the provided lists. It keeps each word folder as its own label (35 spoken-word labels in the full v0.02 release); this is a word-classification variant, not the common 12-label task that aggregates auxiliary words as `unknown` and creates silence examples. Long `_background_noise_` files are excluded by default and are not segmented into silence examples.
+- AG News: the Hub repository stores Parquet files under `data/`; the Hub's generated exports can also put shards in `train/` and `test/` directories. The adapter accepts both layouts and flat prefix-named exports. Keep the original official split assignment when copying or exporting files.
+- UCF101: preserve the original class directory names and official split-list files. The source page describes 25 source groups per action and warns that related group videos must stay on one side of a train/test boundary; EVOX uses class-scoped group IDs for this check.
+
+### Directory layouts
+
+```text
+data/raw/images/cifar10/
+  data_batch_1 ... data_batch_5
+  test_batch
+
+data/raw/audio/speech_commands/
+  validation_list.txt
+  testing_list.txt
+  yes/*.wav
+  no/*.wav
+  _background_noise_/*.wav
+
+data/raw/text/ag_news/
+  data/
+    train-00000-of-00001.parquet
+    test-00000-of-00001.parquet
+  # The generated split-directory form is also supported:
+  train/0000.parquet
+  test/0000.parquet
+
+data/raw/videos/ucf101/
+  trainlist01.txt ... trainlist03.txt
+  testlist01.txt ... testlist03.txt
+  ApplyEyeMakeup/*.avi
+  ...
+```
+
+The configured root must point directly at the indicated archive/shards or extracted dataset directory. For UCF101, the configured `split_files` paths are relative to the dataset root and must remain inside it.
+
+### Optional dependencies
+
+AG News uses `pandas.read_parquet`; install the declared extra, which includes PyArrow:
+
+```bash
+pip install -e ".[ag_news]"
+```
+
+Video decoding stays optional. Install it only when extracting frames:
+
+```bash
+pip install -e ".[video]"
+```
+
+### Configuration and split behavior
+
+`load_benchmark_samples(name, config_path="configs/data.yaml")` reads each dataset root, subset limit, seed, ratios, `group_aware`, and UCF101 protocol/split-file paths. It returns a `BenchmarkLoadResult` whose `splits` are explicit.
+`BenchmarkLoadResult.load_inputs(split)` lazily decodes that split through the modality loaders and applies supported settings from `loaders.*` (audio resampling rate, text-file encoding, and video frame count; images are always RGB).
+
+For a full official test partition, set that benchmark's limit to `null`:
+
+```yaml
+benchmarks:
+  cifar10:
+    root_dir: data/raw/images/cifar10
+    subset_limit: null
+```
+
+- CIFAR-10 and AG News keep official train and test membership separate. Validation is carved only from official train using the configured train/validation ratio. `subset_limit` also caps the official test partition; set it to `null` to use the full test set.
+- Speech Commands uses its official train/validation/test assignments. Speaker IDs are recorded and cross-split speaker overlap is rejected.
+- UCF101 uses the selected official train/test protocol files, checks that action groups do not cross partitions, and carves validation from official train with group-aware splitting. `group_aware` must be true when a validation split is requested.
+- `subset_limit` is applied independently to each official partition before any train/validation carve. Selection is deterministic for the configured seed and round-robins across labels. When the limit is smaller than the number of classes, not every class can be represented.
+- The configured ratios are validated. `test_ratio` does not resample official test membership; `subset_limit` may reduce the returned test count reproducibly.
+
+Example:
+
+```python
+from evox.data import load_benchmark_samples
+
+result = load_benchmark_samples("cifar10")
+train_samples = result.splits["train"]
+validation_samples = result.splits["val"]
+test_samples = result.splits["test"]
+sample, image_tensor = result.load_inputs("train")[0]
+```
+
+For CIFAR image tensors, use the specialized adapter input path. CIFAR `data_ref` points to an archive batch and is not a standalone image file:
+
+```python
+from evox.data import CIFAR10Adapter
+
+image_samples = CIFAR10Adapter("data/raw/images/cifar10").load_tensors(split="train", limit=100)
+sample, image_tensor = image_samples[0]  # uint8, RGB, (3, 32, 32)
+```
+
+### Provenance manifests
+
+Loaded results can save a JSON manifest containing dataset source/revision, split protocol, seed, label mapping, preprocessing settings, subset policy, license status, paths, and group IDs. Unversioned local archives are recorded as unversioned rather than assigned an invented release tag.
+
+```python
+result.save_manifest("data/manifests/cifar10.json", include_checksums=True)
+```
+
+SHA-256 checksums are optional because calculating them for every audio/video file can be I/O intensive. Dataset contents and manifest outputs are not committed to Git by default.
+
+### License status
+
+- Speech Commands v0.02’s dataset card declares CC BY 4.0; include required attribution.
+- The CIFAR-10 source page does not provide a verified redistribution license for this project.
+- The AG News Hugging Face card marks its license `unknown` and describes the source corpus as for non-commercial activity; that does not establish a redistribution license for the article text.
+- The UCF101 source page does not establish redistribution terms here; do not infer permission from academic usage or from terms for a different UCF dataset.
+
+Verify authoritative terms before use, publication, or redistribution. No dataset download or benchmark experiment is claimed by this guide.
+
+### Colab / Kaggle
+
+The GPU requirements file omits PyTorch packages. Keep the runtime’s preinstalled CUDA build and install the remaining dependencies and package with:
+
+```bash
+pip install -r requirements-gpu.txt
+pip install -e . --no-deps
+pip install -e ".[ag_news]"
+```

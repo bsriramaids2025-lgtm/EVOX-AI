@@ -1,0 +1,15 @@
+# EVOX-AI GPU / Colab / Kaggle Dependencies
+# Use this file in CUDA-enabled environments (Colab/Kaggle) instead of requirements.txt
+# so the preinstalled CUDA PyTorch stack is preserved.
+
+numpy>=2.0.0
+scipy>=1.14.0
+scikit-learn>=1.6.0
+pandas>=2.2.0
+pillow>=11.0.0
+matplotlib>=3.9.0
+networkx>=3.3
+PyYAML>=6.0.0
+tqdm>=4.66.0
+requests>=2.32.0
+httpx>=0.27.0

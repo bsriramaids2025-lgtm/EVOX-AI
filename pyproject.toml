@@ -7,7 +7,7 @@ name = "evox"
 version = "0.1.0"
 description = "Experience-Driven Self-Adaptive Multimodal Intelligence."
 readme = "README.md"
-requires-python = ">=3.11,<3.12"
+requires-python = ">=3.11,<3.14"
 dependencies = [
     "numpy>=2.0.0",
     "scipy>=1.14.0",
@@ -19,6 +19,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+ag_news = [
+    "pyarrow>=15.0.0",
+]
+video = [
+    "opencv-python>=4.8.0",
+]
 dev = [
     "pytest>=9.0.0",
     "ruff>=0.9.0",

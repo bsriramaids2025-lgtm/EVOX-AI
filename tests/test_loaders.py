@@ -60,6 +60,9 @@ def test_load_text_file_and_empty_rejection(tmp_path: Path) -> None:
     with pytest.raises(TextLoadError, match="empty"):
         load_text(inline_text="   \n\t  ")
 
+    with pytest.raises(TextLoadError, match="Unsupported text encoding"):
+        load_text(inline_text="text", encoding="not-a-real-codec")
+
 
 def test_video_missing_backend_graceful_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch

@@ -23,3 +23,29 @@ loaders:
     encoding: "utf-8"
   video:
     num_frames: 16
+
+benchmarks:
+  cifar10:
+    root_dir: "data/raw/images/cifar10"
+    subset_limit: 5000
+    dataset_revision: "unversioned-local-python-archive"
+    license_status: "unverified; consult authoritative CIFAR-10 terms"
+  speech_commands:
+    root_dir: "data/raw/audio/speech_commands"
+    subset_limit: 5000
+    dataset_revision: "v0.02"
+    license_status: "CC BY 4.0 declared by the dataset card; attribution terms apply"
+  ag_news:
+    root_dir: "data/raw/text/ag_news"
+    subset_limit: 5000
+    dataset_revision: "unversioned-local-Hugging-Face-export"
+    license_status: "unknown on the dataset card; redistribution terms unverified"
+  ucf101:
+    root_dir: "data/raw/videos/ucf101"
+    subset_limit: 1000
+    split_protocol: 1
+    split_files:
+      train: "trainlist01.txt"
+      test: "testlist01.txt"
+    dataset_revision: "unversioned-local-copy"
+    license_status: "unverified; consult authoritative UCF101 terms"

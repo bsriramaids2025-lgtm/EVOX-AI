@@ -1,4 +1,5 @@
 import sys
+
 import torch
 import torchaudio
 import torchaudio.transforms as AT
@@ -7,13 +8,19 @@ import torchvision.transforms.v2 as T
 
 
 def test_python_version() -> None:
-    assert sys.version_info[:2] == (3, 11)
+    assert (3, 11) <= sys.version_info[:2] < (3, 14)
+
+
+def _parse_major_minor(version_str: str) -> tuple[int, int]:
+    base = version_str.split("+", 1)[0].split("-", 1)[0]
+    parts = base.split(".")
+    return int(parts[0]), int(parts[1])
 
 
 def test_pytorch_versions() -> None:
-    assert torch.__version__ == "2.11.0+cpu"
-    assert torchvision.__version__ == "0.26.0+cpu"
-    assert torchaudio.__version__ == "2.11.0+cpu"
+    assert _parse_major_minor(torch.__version__) >= (2, 0)
+    assert _parse_major_minor(torchvision.__version__) >= (0, 15)
+    assert _parse_major_minor(torchaudio.__version__) >= (2, 0)
 
 
 def test_torchvision_image_transforms() -> None:
