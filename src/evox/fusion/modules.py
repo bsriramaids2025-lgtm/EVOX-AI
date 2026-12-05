@@ -94,6 +94,64 @@ class ConcatenationFusion(BaseFusion):
         return self.normalization(self.dropout(self.projection(joined)))
 
 
+class NormalizedConcatFusion(ConcatenationFusion):
+    """L2-normalize each present modality embedding before concatenation fusion."""
+
+    def forward(self, embeddings, presence, modalities) -> torch.Tensor:
+        normed = {
+            name: nn.functional.normalize(emb, p=2, dim=-1)
+            for name, emb in embeddings.items()
+        }
+        return super().forward(normed, presence, modalities)
+
+
+class WeightedFusion(BaseFusion):
+    """Learned scalar-gated weighted average over present modality embeddings."""
+
+    def __init__(self, modalities: Sequence[str], embedding_dim: int, normalization: str = "layernorm") -> None:
+        super().__init__()
+        if not modalities or embedding_dim <= 0:
+            raise ValueError("modalities and embedding_dim must be non-empty/positive.")
+        self.modalities = tuple(modalities)
+        self.embedding_dim = embedding_dim
+        self.gates = nn.Parameter(torch.zeros(len(self.modalities)))
+        self.normalization = nn.LayerNorm(embedding_dim) if normalization == "layernorm" else nn.Identity()
+
+    def forward(self, embeddings, presence, modalities) -> torch.Tensor:
+        batch, dim = _validate(embeddings, presence, modalities)
+        if tuple(modalities) != self.modalities or dim != self.embedding_dim:
+            raise ValueError("Fusion call does not match its configured modalities or embedding_dim.")
+        raw_weights = torch.exp(self.gates).unsqueeze(0).expand(batch, -1)
+        masked_weights = raw_weights * presence.to(raw_weights.dtype)
+        denom = masked_weights.sum(dim=1, keepdim=True).clamp_min(1e-6)
+        norm_weights = masked_weights / denom
+        stacked = torch.stack([embeddings[name] for name in self.modalities], dim=1)
+        fused = (stacked * norm_weights.unsqueeze(-1)).sum(dim=1)
+        return self.normalization(fused)
+
+
+class LateFusionHead(nn.Module):
+    """Mask-aware late fusion over per-modality classification logits."""
+
+    def __init__(self, modalities: Sequence[str], num_classes: int) -> None:
+        super().__init__()
+        self.modalities = tuple(modalities)
+        self.num_classes = num_classes
+        self.logits_weights = nn.Parameter(torch.zeros(len(self.modalities)))
+
+    def forward(
+        self,
+        logits_by_modality: Mapping[str, torch.Tensor],
+        presence: torch.Tensor,
+    ) -> torch.Tensor:
+        if not presence.any(dim=1).all():
+            raise ValueError("Every sample must have at least one present modality.")
+        weights = torch.exp(self.logits_weights).unsqueeze(0) * presence.to(torch.float32)
+        weights = weights / weights.sum(dim=1, keepdim=True).clamp_min(1e-6)
+        stacked = torch.stack([logits_by_modality[m] for m in self.modalities], dim=1)
+        return (stacked * weights.unsqueeze(-1)).sum(dim=1)
+
+
 class MaskedMeanFusion(BaseFusion):
     """Average only present projected modality vectors; absent vectors add nothing."""
 
