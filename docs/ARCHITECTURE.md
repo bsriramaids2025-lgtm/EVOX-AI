@@ -29,5 +29,12 @@ embedding dimension, and mask-aware fusion. `MultimodalModel` consumes the
 Phase 06 batch mapping and retains compact per-modality features with source
 batch indices. It encodes only rows marked present and fuses only available
 modalities. See [MODEL_ARCHITECTURE.md](MODEL_ARCHITECTURE.md) for the model
-contracts and limitations. No training objective or cross-modal semantic
-alignment is implemented.
+contracts and limitations.
+
+Phase 08 adds a task-local classification head and reusable supervised
+training engine in `evox.training`. The engine can train each modality against
+its own benchmark task and label mapping. Fused supervision requires explicit
+alignment configuration and per-sample alignment provenance from the upstream
+data producer; the engine does not verify that assertion independently. The
+independent benchmark datasets remain unpaired and do not establish
+cross-modal semantic alignment. See [TRAINING.md](TRAINING.md).

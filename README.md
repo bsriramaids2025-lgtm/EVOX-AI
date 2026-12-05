@@ -20,6 +20,7 @@ EVOX-AI/
 │       ├── encoders/        # Modality-specific encoders
 │       ├── fusion/          # Multimodal fusion modules
 │       ├── models/          # Configurable multimodal model architecture
+│       ├── training/        # Supervised training, checkpoints, and history
 │       ├── learning/        # Continual and self-adaptive learning logic
 │       ├── memory/          # Experience replay and memory buffers
 │       ├── tasks/           # Downstream task definitions
@@ -188,6 +189,17 @@ model = MultimodalModel(ModelConfig.from_yaml("configs/model.yaml"))
 output = model(batch)
 fused_features = output.fused_embedding  # (B, 128)
 ```
+
+## Training Infrastructure (Phase 08)
+
+`evox.training` adds configurable task-specific classification heads and a
+training engine over the Phase 07 backbone. Train image, audio, text, or video
+benchmarks independently, with separate task label spaces, validation,
+metrics, reproducible loaders, schedulers, early stopping, and resumable
+checkpoints. Fused supervised training requires explicit per-sample alignment
+provenance; the independent benchmark datasets are not paired and do not
+demonstrate cross-modal semantic understanding. See [TRAINING.md](docs/TRAINING.md)
+and the [example config](configs/training.yaml).
 
 ## Development Workflow
 

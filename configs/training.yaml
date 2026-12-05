@@ -1,0 +1,42 @@
+# Example independent CIFAR-10 image-classification experiment.
+# Dataset acquisition/splits remain configured in configs/data.yaml.
+training:
+  dataset_name: cifar10
+  task_name: cifar10_image_classification
+  target_source: image
+  num_classes: 10
+  epochs: 10
+  batch_size: 64
+  num_workers: 0
+  pin_memory: false
+  drop_last: false
+  optimizer:
+    name: adamw
+    learning_rate: 0.0003
+    weight_decay: 0.0001
+  scheduler:
+    name: cosine
+    min_lr: 0.000001
+  loss: cross_entropy
+  gradient_clip_norm: 1.0
+  mixed_precision: true # automatically disabled on CPU
+  early_stopping:
+    patience: 4
+    min_delta: 0.0001
+    monitor: f1
+  checkpoint_dir: experiments/checkpoints/cifar10_image
+  seed: 42
+  device: auto
+  metric_average: macro
+  model:
+    embedding_dim: 64
+    dropout: 0.1
+    normalization: layernorm
+    modalities: [image]
+    fusion:
+      strategy: concat
+    image:
+      input_channels: 3
+      input_size: [224, 224]
+      channels: [16, 32, 64]
+      feature_dim: 64

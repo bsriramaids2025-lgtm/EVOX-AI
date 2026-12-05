@@ -222,7 +222,10 @@ class MultimodalModel(nn.Module):
                 raise ValueError(f"{modality} encoder returned an invalid feature shape {tuple(features.shape)}.")
             if not torch.isfinite(features).all():
                 raise ValueError(f"{modality} encoder produced non-finite features.")
-            projected_features = self.projections[modality](features)
+            # Keep the public embedding/fusion contract float32 even when the
+            # encoder and linear projection execute under CUDA autocast.
+            features = features.float()
+            projected_features = self.projections[modality](features).float()
             if not torch.isfinite(projected_features).all():
                 raise ValueError(f"{modality} projection produced non-finite features.")
             encoded[modality] = features
@@ -242,7 +245,7 @@ class MultimodalModel(nn.Module):
                 dense_projected[modality] = torch.zeros(
                     (batch_size, self.embedding_dim), device=data_device, dtype=torch.float32
                 )
-        fused = self.fusion(dense_projected, presence_matrix, self.modalities)
+        fused = self.fusion(dense_projected, presence_matrix, self.modalities).float()
         if fused.shape != (batch_size, self.embedding_dim) or not torch.isfinite(fused).all():
             raise ValueError("Fusion returned invalid shape or non-finite values.")
         return MultimodalOutput(

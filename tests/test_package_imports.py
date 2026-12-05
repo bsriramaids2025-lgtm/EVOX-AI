@@ -18,6 +18,7 @@ def test_evox_version() -> None:
         "evox.memory",
         "evox.models",
         "evox.tasks",
+        "evox.training",
         "evox.utils",
     ],
 )
