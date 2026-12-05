@@ -149,3 +149,43 @@ def split_aligned_samples(
     test = items[n_train + n_val :]
     validate_aligned_splits(train, val, test)
     return train, val, test
+
+
+def stratified_split_aligned_samples(
+    samples: list[AlignedMultimodalSample],
+    train_ratio: float = 0.7,
+    val_ratio: float = 0.15,
+    test_ratio: float = 0.15,
+    seed: int = 42,
+) -> tuple[list[AlignedMultimodalSample], list[AlignedMultimodalSample], list[AlignedMultimodalSample]]:
+    """Deterministically split aligned samples with class stratification and zero leakage."""
+    from collections import defaultdict
+
+    _validate_ratios(train_ratio, val_ratio, test_ratio)
+    if len(samples) < 3:
+        raise AlignmentValidationError("Need at least 3 samples to form train/val/test splits.")
+
+    rng = random.Random(seed)
+    by_label: dict[str, list[AlignedMultimodalSample]] = defaultdict(list)
+    for s in samples:
+        by_label[s.label].append(s)
+
+    train: list[AlignedMultimodalSample] = []
+    val: list[AlignedMultimodalSample] = []
+    test: list[AlignedMultimodalSample] = []
+
+    for label in sorted(by_label.keys()):
+        bucket = list(by_label[label])
+        rng.shuffle(bucket)
+        n = len(bucket)
+        n_tr = max(1, int(round(n * train_ratio))) if n >= 3 else max(1, n - 1)
+        n_va = max(1, int(round(n * val_ratio))) if n - n_tr >= 2 else 0
+        train.extend(bucket[:n_tr])
+        val.extend(bucket[n_tr : n_tr + n_va])
+        test.extend(bucket[n_tr + n_va :])
+
+    rng.shuffle(train)
+    rng.shuffle(val)
+    rng.shuffle(test)
+    validate_aligned_splits(train, val, test)
+    return train, val, test

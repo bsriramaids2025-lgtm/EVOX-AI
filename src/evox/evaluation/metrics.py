@@ -58,3 +58,20 @@ def compute_classification_metrics(
         "recall": float(recall),
         "f1": float(f1),
     }
+
+
+def aggregate_seed_metrics(seed_results: Sequence[dict[str, float]]) -> dict[str, dict[str, float]]:
+    """Compute mean and population/sample std across multiple seed metric dicts."""
+    import statistics
+
+    if not seed_results:
+        raise MetricError("Cannot aggregate empty seed_results.")
+    keys = list(seed_results[0].keys())
+    summary: dict[str, dict[str, float]] = {}
+    for k in keys:
+        vals = [float(r[k]) for r in seed_results]
+        summary[k] = {
+            "mean": statistics.mean(vals),
+            "std": statistics.stdev(vals) if len(vals) > 1 else 0.0,
+        }
+    return summary
