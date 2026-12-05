@@ -1,0 +1,31 @@
+# Unified preprocessing and batching defaults. Dataset manifests/splits are
+# still selected by configs/data.yaml and load_benchmark_samples().
+pipeline:
+  dataset_name: null
+  root_dir: null
+  modalities: [image, audio, text, video]
+  missing_modality_policy: allow # allow pads absent modalities; reject fails the batch
+  image:
+    size: [224, 224]
+    mean: [0.0, 0.0, 0.0]
+    std: [1.0, 1.0, 1.0]
+  audio:
+    sample_rate: null # preserve source sample rate unless explicitly configured
+    channels: preserve # preserve | mono | first
+  text:
+    max_length: 128
+    lowercase: true
+    vocab_size: 30000
+    pad_token_id: 0
+  video:
+    num_frames: 16
+    size: [224, 224]
+    mean: [0.0, 0.0, 0.0]
+    std: [1.0, 1.0, 1.0]
+  batching:
+    batch_size: 32
+    shuffle: true
+    seed: 42
+    num_workers: 0
+    pin_memory: false
+    drop_last: false

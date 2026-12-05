@@ -153,6 +153,25 @@ logger.info("Initialized EVOX-AI")
 - **License status:** CIFAR-10, AG News, and UCF101 terms are not treated as verified here. Speech Commands v0.02 declares CC BY 4.0; follow its attribution terms. Verify each source's terms before reuse or redistribution.
 - **Docs:** See [DATASET_GUIDE.md](docs/DATASET_GUIDE.md) for directory layouts and [EVALUATION_PROTOCOL.md](docs/EVALUATION_PROTOCOL.md) for split policy.
 
+## Unified Data Pipeline (Phase 06)
+
+`UnifiedDataPipeline` adapts Phase 05 `MultimodalSample` records or explicitly
+constructed `PipelineSample` records into CPU tensors and PyTorch batches. It
+does not create cross-modal pairs: examples in one batch must share dataset and
+task, while missing modalities are represented with zero padding and presence
+masks. See [DATA_PIPELINE.md](docs/DATA_PIPELINE.md) for tensor contracts and
+configuration.
+
+```python
+from evox.data import UnifiedDataPipeline, load_benchmark_samples
+
+benchmark = load_benchmark_samples("cifar10")
+pipeline = UnifiedDataPipeline.from_yaml("configs/pipeline.yaml")
+batch = next(iter(pipeline.build_dataloader(benchmark, split="train")))
+images = batch["modalities"]["image"]  # float32 (B, 3, 224, 224), CPU
+labels = batch["labels"]              # int64 (B,)
+```
+
 ## Development Workflow
 
 - **Primary Implementation:** Antigravity
