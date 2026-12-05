@@ -201,15 +201,19 @@ provenance; the independent benchmark datasets are not paired and do not
 demonstrate cross-modal semantic understanding. See [TRAINING.md](docs/TRAINING.md)
 and the [example config](configs/training.yaml).
 
-## Real Dataset Benchmarking (Phase 09)
+## Real Dataset Experiments (Phase 10)
 
-The local-only runner provides small, medium, and full profiles for CIFAR-10,
-AG News, Speech Commands, and UCF101. It validates selected data, trains each
-task independently, writes metrics/confusion/error reports, and compares runs
-only when they share the exact test sample IDs. Dataset downloads remain
-manual and licenses are documented with their verified/unknown status. See
-[BENCHMARKING.md](docs/BENCHMARKING.md); no real benchmark results are claimed
-until a configured local dataset is run.
+The acquisition workflow downloads and validates the official CIFAR-10,
+Speech Commands, and UCF101 sources plus the pinned AG News Parquet conversion.
+The four datasets have been ingested and trained as separate CPU smoke
+experiments; reports, checkpoints, and acquisition manifests stay local and
+are excluded from Git. These bounded runs are not full-scale benchmark claims.
+See [REAL_DATA_EXPERIMENTS.md](docs/REAL_DATA_EXPERIMENTS.md) for actual
+results, split counts, dataset-term restrictions, and reproducible commands.
+
+CIFAR-10, AG News, and UCF101 do not have a verified reuse license recorded in
+this project. Speech Commands declares CC BY 4.0. Do not redistribute raw
+datasets. The independent tasks do not demonstrate cross-modal understanding.
 
 ## Development Workflow
 

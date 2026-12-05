@@ -36,6 +36,7 @@ data/raw/**/*
 !data/raw/**/.gitkeep
 data/processed/**/*
 !data/processed/**/.gitkeep
+data/manifests/acquisition_*.json
 experiments/**/*
 !experiments/**/.gitkeep
 *.pt

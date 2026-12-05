@@ -1,4 +1,4 @@
-# Real Dataset Training and Benchmarking (Phase 09)
+# Real Dataset Training and Benchmarking (Phases 09–10)
 
 Phase 09 adds a local-only experiment runner for four separate classification
 tasks. CIFAR-10 trains an image classifier, AG News trains a text classifier,
@@ -7,11 +7,15 @@ classifier. Each task has its own model head and label mapping. These four
 datasets are not paired examples and provide no evidence of cross-modal
 semantic alignment or multimodal understanding.
 
-The runner does not download datasets. Acquire and extract each dataset
-yourself, configure its local path in configs/data.yaml, then select a profile
-from configs/benchmarking.yaml. Experiments validate selected records before
-training and fail on invalid labels, duplicate IDs, split/group overlap,
-missing paths, or corrupt selected media. No sample is silently skipped.
+The benchmark runner requires local datasets; acquisition is a separate step.
+Use `scripts/acquire_datasets.py` for the four supported Phase 10 sources, or
+place another compatible export locally and configure its path in
+`configs/data.yaml`. Select a profile from `configs/benchmarking.yaml`.
+Experiments validate selected records before training and fail on invalid
+labels, duplicate IDs, split/group overlap, missing paths, or corrupt selected
+media unless a run explicitly sets a documented decode-failure policy.
+Acquisition, storage, and the actual Phase 10 smoke results are documented in
+[REAL_DATA_EXPERIMENTS.md](REAL_DATA_EXPERIMENTS.md).
 
 ## Dataset acquisition, formats, and license status
 
@@ -45,6 +49,8 @@ YAML and are copied to each experiment record. The defaults use a separate
 test_subset_limit: null, so all three scales evaluate on the same complete
 official test partition. For a constrained run, change the test limit
 explicitly and keep it identical across runs you plan to compare.
+The Phase 10 smoke plan explicitly caps the official test partitions to keep
+CPU runs bounded; its metrics are not full-test results.
 
 Subset selection is deterministic, seed-controlled, and class-balanced by the
 existing adapter. Limits apply per official partition. A subset smaller than

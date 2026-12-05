@@ -1,0 +1,79 @@
+# Reproducible CPU smoke experiments on real official partitions.
+# The test subsets are explicitly bounded to keep local decoding practical.
+data_config: configs/data.yaml
+pipeline_config: configs/pipeline.yaml
+output_root: experiments/phase10-smoke
+seed: 2026
+loader_defaults:
+  num_workers: 0
+  pin_memory: false
+common_training:
+  optimizer:
+    name: adamw
+    learning_rate: 0.0003
+    weight_decay: 0.0001
+  scheduler:
+    name: cosine
+    min_lr: 0.000001
+  loss: cross_entropy
+  gradient_clip_norm: 1.0
+  mixed_precision: false
+  early_stopping:
+    patience: 4
+    min_delta: 0.0001
+    monitor: f1
+  metric_average: macro
+
+datasets:
+  cifar10:
+    modality: image
+    task_name: cifar10_image_classification
+    label_names: [airplane, automobile, bird, cat, deer, dog, frog, horse, ship, truck]
+    small:
+      subset_limit: 1000
+      test_subset_limit: 1000
+      batch_size: 64
+      epochs: 3
+      resolution: 32
+      channels: [16, 32]
+      embedding_dim: 64
+
+  ag_news:
+    modality: text
+    task_name: ag_news_text_classification
+    label_names: [World, Sports, Business, Sci/Tech]
+    small:
+      subset_limit: 1000
+      test_subset_limit: 1000
+      batch_size: 32
+      epochs: 3
+      max_text_length: 64
+      channels: [16, 32]
+      embedding_dim: 64
+
+  speech_commands:
+    modality: audio
+    task_name: speech_commands_word_classification
+    small:
+      subset_limit: 1000
+      test_subset_limit: 1000
+      batch_size: 32
+      epochs: 3
+      sample_rate: 16000
+      max_duration_seconds: 1.0
+      channels: [8, 16]
+      embedding_dim: 64
+
+  ucf101:
+    modality: video
+    task_name: ucf101_video_classification
+    small:
+      decode_failure_policy: exclude_and_report
+      subset_limit: 1010
+      test_subset_limit: 1010
+      batch_size: 4
+      epochs: 3
+      num_frames: 4
+      resolution: 112
+      channels: [8, 16]
+      embedding_dim: 64

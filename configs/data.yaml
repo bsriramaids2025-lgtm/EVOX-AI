@@ -28,7 +28,7 @@ benchmarks:
   cifar10:
     root_dir: "data/raw/images/cifar10"
     subset_limit: 5000
-    dataset_revision: "unversioned-local-python-archive"
+    dataset_revision: "official-python-archive-md5-c58f30108f718f92721af3b95e74349a"
     license_status: "unverified; consult authoritative CIFAR-10 terms"
   speech_commands:
     root_dir: "data/raw/audio/speech_commands"
@@ -38,7 +38,7 @@ benchmarks:
   ag_news:
     root_dir: "data/raw/text/ag_news"
     subset_limit: 5000
-    dataset_revision: "unversioned-local-Hugging-Face-export"
+    dataset_revision: "huggingface-parquet-convert-4efd5262b756aee7a12710ca78c74aa258660063"
     license_status: "unknown on the dataset card; redistribution terms unverified"
   ucf101:
     root_dir: "data/raw/videos/ucf101"
@@ -47,5 +47,5 @@ benchmarks:
     split_files:
       train: "trainlist01.txt"
       test: "testlist01.txt"
-    dataset_revision: "unversioned-local-copy"
+    dataset_revision: "official-rar-sha256-ca8dfadb4c891cb11316f94d52b6b0ac2a11994e67a0cae227180cd160bd8e55-splits-sha256-5c0d1a53b8ed364a2ac830a73f405e51bece7d98ce1254fd19ed4a36b224bd27"
     license_status: "unverified; consult authoritative UCF101 terms"

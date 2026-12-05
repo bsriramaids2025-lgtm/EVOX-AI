@@ -50,9 +50,14 @@ entry = registry.get("my_image_ds")
 - **Text (`evox.data.loaders.load_text`):** Loads UTF-8 text files or validates inline text, rejecting empty/whitespace-only content.
 - **Video (`evox.data.loaders.load_video_frames`, `inspect_video_metadata`):** Uses OpenCV (`cv2`) lazily if installed; raises `VideoBackendError` if unavailable without breaking `evox` imports.
 
-## 5. Selected Benchmark Datasets (Sprint 05)
+## 5. Selected Benchmark Datasets (Sprint 05 and Phase 10)
 
-Datasets are not downloaded by EVOX. Acquire them from their source and place the extracted/exported files under the configured `root_dir`. Do not redistribute dataset files unless the applicable source terms permit it.
+The benchmark loaders consume local datasets. Phase 10 adds the separate
+`scripts/acquire_datasets.py` workflow for CIFAR-10, AG News, Speech Commands,
+and UCF101; acquisition instructions and executed experiment results are in
+[REAL_DATA_EXPERIMENTS.md](REAL_DATA_EXPERIMENTS.md). Other compatible exports
+can be placed under the configured `root_dir`. Do not redistribute dataset
+files unless the applicable source terms permit it.
 
 | Dataset | Source and acquisition | Input format expected by adapter | Official split source | Label representation |
 |---|---|---|---|---|
@@ -171,7 +176,9 @@ SHA-256 checksums are optional because calculating them for every audio/video fi
 - The [AG News dataset card](https://huggingface.co/datasets/fancyzhx/ag_news) currently marks the license as unknown. That card does not establish redistribution permission for the included article text.
 - The [official UCF101 page](https://www.crcv.ucf.edu/research/data-sets/ucf101/) describes the benchmark and its split protocol but does not state a dataset license. Do not infer permission from academic usage or from terms for a different UCF dataset.
 
-Verify authoritative terms before use, publication, or redistribution. No dataset download or benchmark experiment is claimed by this guide.
+Verify authoritative terms before use, publication, or redistribution. The
+Phase 10 acquisition and smoke experiments are documented separately; they do
+not establish dataset redistribution rights or cross-modal alignment.
 
 ### Separate training and test subset limits
 

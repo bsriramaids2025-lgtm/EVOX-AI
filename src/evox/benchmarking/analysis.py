@@ -171,6 +171,54 @@ def compare_experiments(paths: list[str | Path]) -> dict[str, Any]:
     return {"comparison_basis": "identical dataset/task/label map/test sample IDs", "results": rows}
 
 
+def compare_independent_experiments(paths: list[str | Path]) -> dict[str, Any]:
+    """Create a descriptive table for separate datasets without ranking modalities."""
+    if len(paths) < 2:
+        raise ValueError("At least two experiment records are required for comparison.")
+    rows = []
+    seen_datasets: set[str] = set()
+    for path in paths:
+        try:
+            record = json.loads(Path(path).read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raise ValueError(f"Cannot read experiment record '{path}': {exc}") from exc
+        if record.get("status") != "completed" or not isinstance(record.get("test_evaluation"), dict):
+            raise ValueError(f"Experiment '{path}' is incomplete or lacks final test evaluation.")
+        dataset = record.get("dataset_name")
+        if not isinstance(dataset, str) or dataset in seen_datasets:
+            raise ValueError("Independent comparison requires one completed experiment per distinct dataset.")
+        seen_datasets.add(dataset)
+        metrics = record["test_evaluation"].get("metrics")
+        timing = record.get("timing")
+        splits = record.get("splits")
+        checkpoints = record.get("checkpoint_references")
+        if not all(isinstance(value, dict) for value in (metrics, timing, splits, checkpoints)):
+            raise ValueError(f"Experiment '{path}' is missing metrics, timing, split, or checkpoint metadata.")
+        rows.append({
+            "dataset": dataset,
+            "modality": record.get("modality"),
+            "dataset_revision": record.get("dataset_revision"),
+            "split_protocol": record.get("split_protocol"),
+            "scale": record.get("scale"),
+            "seed": record.get("seed"),
+            "split_counts": {name: value.get("count") for name, value in splits.items() if isinstance(value, dict)},
+            "metrics": {key: metrics.get(key) for key in ("accuracy", "precision", "recall", "f1")},
+            "training_seconds": timing.get("training_seconds"),
+            "test_inference_seconds": timing.get("test_inference_seconds"),
+            "parameter_count": record.get("model_parameter_count"),
+            "checkpoint_size_bytes": checkpoints.get("best_size_bytes"),
+            "hardware": record.get("hardware"),
+        })
+    return {
+        "comparison_basis": "descriptive summary of independently trained single-dataset tasks",
+        "interpretation": (
+            "Accuracy and F1 across different datasets, label spaces, test partitions, and tasks are not a direct "
+            "measure of inherent modality quality. These experiments do not demonstrate cross-modal learning or alignment."
+        ),
+        "results": rows,
+    }
+
+
 def write_json(path: str | Path, value: Any) -> Path:
     """Atomically write a structured JSON report."""
     destination = Path(path)

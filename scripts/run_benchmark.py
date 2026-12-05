@@ -6,7 +6,11 @@ import argparse
 import sys
 from pathlib import Path
 
-from evox.benchmarking import compare_experiments, run_benchmark_experiment
+from evox.benchmarking import (
+    compare_experiments,
+    compare_independent_experiments,
+    run_benchmark_experiment,
+)
 from evox.benchmarking.analysis import write_json
 
 
@@ -31,6 +35,11 @@ def main(argv: list[str] | None = None) -> int:
     compare = commands.add_parser("compare", help="compare runs with identical held-out sample IDs")
     compare.add_argument("records", nargs="+", type=Path)
     compare.add_argument("--output", type=Path, default=Path("experiments/benchmarks/comparison.json"))
+    compare.add_argument(
+        "--independent",
+        action="store_true",
+        help="write a descriptive comparison across different datasets; metrics are not directly comparable",
+    )
     args = parser.parse_args(argv)
     try:
         if args.command == "run":
@@ -50,7 +59,11 @@ def main(argv: list[str] | None = None) -> int:
             print(record["status"])
             print(record.get("test_evaluation", {}).get("metrics", {}))
         else:
-            report = compare_experiments(args.records)
+            report = (
+                compare_independent_experiments(args.records)
+                if args.independent
+                else compare_experiments(args.records)
+            )
             write_json(args.output, report)
             print(args.output)
         return 0

@@ -56,8 +56,8 @@ def inspect_video_metadata(path: str | Path) -> VideoMetadata:
     cv2 = _get_cv2()
     if cv2 is None:
         raise VideoBackendError(
-            "No compatible video backend is installed (opencv-python not found). "
-            "Install 'opencv-python' to enable video metadata inspection and frame sampling."
+            "No compatible video backend is installed (cv2 not found). "
+            "Install the video extra (opencv-python-headless) to enable metadata inspection and frame sampling."
         )
 
     cap = cv2.VideoCapture(str(video_path))
@@ -105,8 +105,8 @@ def load_video_frames(
     cv2 = _get_cv2()
     if cv2 is None:
         raise VideoBackendError(
-            "No compatible video backend is installed (opencv-python not found). "
-            "Install 'opencv-python' to enable video frame sampling."
+            "No compatible video backend is installed (cv2 not found). "
+            "Install the video extra (opencv-python-headless) to enable video frame sampling."
         )
 
     cap = cv2.VideoCapture(str(video_path))
@@ -129,7 +129,9 @@ def load_video_frames(
             cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
             ok, frame_bgr = cap.read()
             if not ok or frame_bgr is None:
-                continue
+                raise VideoLoadError(
+                    f"Failed to decode sampled frame {idx} of {sample_count} from '{video_path}'."
+                )
             frame_rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
             tensor = torch.from_numpy(frame_rgb).permute(2, 0, 1).contiguous()
             frames_list.append(tensor)

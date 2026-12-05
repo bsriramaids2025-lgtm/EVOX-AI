@@ -10,6 +10,7 @@ from evox.benchmarking import (
     BenchmarkingError,
     analyze_predictions,
     compare_experiments,
+    compare_independent_experiments,
     load_benchmark_plan,
     run_benchmark_experiment,
     validate_benchmark,
@@ -133,6 +134,7 @@ def test_synthetic_end_to_end_benchmark_for_each_modality(tmp_path: Path, modali
     assert len(result["test_evaluation"]["confusion_matrix"]) == 2
     assert result["model_parameter_count"] > 0
     assert result["checkpoint_references"]["latest_size_bytes"] > 0
+    assert result["checkpoint_references"]["evaluation"] == "best"
     run_dir = Path(result["checkpoint_references"]["latest"]).parent.parent
     assert (run_dir / "error_report.json").is_file()
     assert (run_dir / "training_curves.json").is_file()
@@ -236,6 +238,76 @@ def test_preflight_rejects_group_leakage_across_selected_splits(tmp_path: Path) 
         validate_benchmark(result, pipeline, modality="image")
 
 
+def test_video_preflight_can_explicitly_report_and_exclude_decode_failures(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    splits = {}
+    for split in ("train", "val", "test"):
+        splits[split] = []
+        for index in range(2):
+            name = f"{split}-{index}.avi"
+            (tmp_path / name).write_bytes(b"fixture")
+            splits[split].append(
+                MultimodalSample(
+                    sample_id=f"{split}-{index}",
+                    modality="video",
+                    data_ref=name,
+                    label=index,
+                    group_id=f"{split}-{index}",
+                )
+            )
+    result = BenchmarkLoadResult(
+        dataset_name="ucf101",
+        splits=splits,
+        split_protocol="official split 1 fixture",
+        seed=1,
+        subset_limit=6,
+        group_aware=True,
+        modality="video",
+        root_dir=tmp_path,
+        dataset_source="fixture",
+        dataset_revision="fixture",
+        license_status="fixture",
+        label_mapping={"0": "a", "1": "b"},
+        preprocessing={},
+    )
+    pipeline = UnifiedDataPipeline({"video": {"size": [2, 2], "num_frames": 1}, "modalities": ["video"]})
+
+    class Dataset:
+        def __init__(self, samples):
+            self.samples = samples
+
+        def __len__(self):
+            return len(self.samples)
+
+        def __getitem__(self, index):
+            sample = self.samples[index]
+            if sample.sample_id == "test-1":
+                raise RuntimeError("fixture decoder failure")
+            return sample.sample_id
+
+    monkeypatch.setattr(pipeline, "build_dataset", lambda samples, root_dir: Dataset(samples))
+
+    summary = validate_benchmark(
+        result,
+        pipeline,
+        modality="video",
+        decode_failure_policy="exclude_and_report",
+    )
+
+    assert summary["decoded_sample_count"] == 5
+    assert summary["usable_sample_count"] == 5
+    assert summary["decoder_failures"] == [
+        {
+            "sample_id": "test-1",
+            "split": "test",
+            "data_ref": "test-1.avi",
+            "error_type": "RuntimeError",
+            "error": "fixture decoder failure",
+        }
+    ]
+
+
 def test_comparison_requires_identical_test_sample_provenance(tmp_path: Path) -> None:
     shared = {
         "status": "completed",
@@ -295,3 +367,37 @@ def test_corrupt_audio_file_fails_preflight_without_skipping(tmp_path: Path) -> 
     pipeline = UnifiedDataPipeline({"audio": {"channels": "mono"}, "modalities": ["audio"]})
     with pytest.raises(AudioLoadError, match="Failed to load audio"):
         validate_benchmark(result, pipeline, modality="audio")
+
+
+def test_independent_comparison_is_descriptive_and_requires_completed_runs(tmp_path: Path) -> None:
+    paths = []
+    for dataset, modality in (("cifar10", "image"), ("ag_news", "text")):
+        row = {
+            "status": "completed",
+            "dataset_name": dataset,
+            "modality": modality,
+            "dataset_revision": "v1",
+            "split_protocol": "official-test",
+            "scale": "small",
+            "seed": 3,
+            "splits": {"train": {"count": 10}, "val": {"count": 4}, "test": {"count": 6}},
+            "test_evaluation": {"metrics": {"accuracy": 0.5, "precision": 0.4, "recall": 0.4, "f1": 0.4}},
+            "timing": {"training_seconds": 1.0, "test_inference_seconds": 0.2},
+            "model_parameter_count": 10,
+            "checkpoint_references": {"best_size_bytes": 200},
+            "hardware": {"device": "cpu"},
+        }
+        path = tmp_path / f"{dataset}.json"
+        path.write_text(json.dumps(row), encoding="utf-8")
+        paths.append(path)
+
+    comparison = compare_independent_experiments(paths)
+    assert len(comparison["results"]) == 2
+    assert "not a direct measure" in comparison["interpretation"]
+    assert comparison["results"][0]["metrics"]["f1"] == 0.4
+
+    incomplete = json.loads(paths[0].read_text(encoding="utf-8"))
+    incomplete["status"] = "partial"
+    paths[0].write_text(json.dumps(incomplete), encoding="utf-8")
+    with pytest.raises(ValueError, match="incomplete"):
+        compare_independent_experiments(paths)

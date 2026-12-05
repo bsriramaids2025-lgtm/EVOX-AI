@@ -101,13 +101,15 @@ def validate_benchmark(
     pipeline: UnifiedDataPipeline,
     *,
     modality: str,
+    decode_failure_policy: str = "strict",
 ) -> dict[str, Any]:
     """Validate split identity, paths, labels, groups, and selected media decodes.
 
     CIFAR-10's adapter parses and validates every official pickle batch; this
     pass checks each referenced batch path and decodes one real row per batch.
-    Other selected records are decoded individually, so corrupt media fails
-    before training without retaining an entire modality in memory.
+    Other selected records are decoded individually without retaining an
+    entire modality in memory. The explicit video exclusion policy records
+    every failed sample so filtering cannot happen silently.
     """
     if result.modality != modality:
         raise BenchmarkingError(
@@ -181,7 +183,13 @@ def validate_benchmark(
     if len(labels) < 2:
         raise BenchmarkingError("Classification benchmark must contain at least two represented labels.")
 
+    if decode_failure_policy not in ("strict", "exclude_and_report"):
+        raise BenchmarkingError("decode_failure_policy must be 'strict' or 'exclude_and_report'.")
+    if decode_failure_policy == "exclude_and_report" and modality != "video":
+        raise BenchmarkingError("exclude_and_report is currently supported only for video decode failures.")
+
     decode_checks = 0
+    decode_failures: list[dict[str, str]] = []
     for split, samples in result.splits.items():
         if result.dataset_name == "cifar10" and not all_pipeline_samples:
             # Adapter validation covers every array row; exercise the actual
@@ -191,12 +199,28 @@ def validate_benchmark(
         else:
             dataset = pipeline.build_dataset(samples, root_dir=result.root_dir)
         for index in range(len(dataset)):
-            dataset[index]
-            decode_checks += 1
+            try:
+                dataset[index]
+                decode_checks += 1
+            except Exception as exc:
+                if decode_failure_policy != "exclude_and_report":
+                    raise
+                sample = samples[index]
+                decode_failures.append(
+                    {
+                        "sample_id": sample.sample_id,
+                        "split": split,
+                        "data_ref": sample.data_ref or "",
+                        "error_type": type(exc).__name__,
+                        "error": str(exc),
+                    }
+                )
     return {
         "sample_count": len(all_ids),
+        "usable_sample_count": len(all_ids) - len(decode_failures),
         "label_count": len(labels),
         "decoded_sample_count": decode_checks,
+        "decoder_failures": decode_failures,
         "split_counts": {name: len(samples) for name, samples in result.splits.items()},
         "group_count": len(group_owners),
     }
@@ -401,7 +425,15 @@ def _hardware_info(device: torch.device) -> dict[str, Any]:
     from importlib.metadata import PackageNotFoundError, version
 
     packages = {}
-    for name in ("numpy", "scipy", "scikit-learn", "pandas", "pyarrow", "opencv-python"):
+    for name in (
+        "numpy",
+        "scipy",
+        "scikit-learn",
+        "pandas",
+        "pyarrow",
+        "opencv-python",
+        "opencv-python-headless",
+    ):
         try:
             packages[name] = version(name)
         except PackageNotFoundError:
@@ -569,7 +601,33 @@ def run_benchmark_experiment(
             seed=actual_seed,
             device=device,
         )
-        validation_summary = validate_benchmark(result, pipeline, modality=dataset["modality"])
+        decode_failure_policy = profile.get("decode_failure_policy", "strict")
+        validation_summary = validate_benchmark(
+            result,
+            pipeline,
+            modality=dataset["modality"],
+            decode_failure_policy=decode_failure_policy,
+        )
+        decoder_failures = validation_summary["decoder_failures"]
+        if decoder_failures:
+            failed_ids = {failure["sample_id"] for failure in decoder_failures}
+            filtered_splits = {
+                split: [sample for sample in samples if sample.sample_id not in failed_ids]
+                for split, samples in result.splits.items()
+            }
+            empty_filtered = [split for split, samples in filtered_splits.items() if not samples]
+            remaining_labels = {
+                sample.label for samples in filtered_splits.values() for sample in samples
+            }
+            if empty_filtered or len(remaining_labels) < 2:
+                raise BenchmarkingError(
+                    "Reported decoder failures leave an empty split or fewer than two labels; "
+                    "refusing to train on the reduced selection."
+                )
+            result = replace(result, splits=filtered_splits)
+            validation_summary["split_counts"] = {
+                split: len(samples) for split, samples in filtered_splits.items()
+            }
         dataset_manifest_path = _save_selection_manifest(
             result, output_dir / "dataset_manifest.json"
         )
@@ -598,6 +656,11 @@ def run_benchmark_experiment(
             record["known_warnings"].append(
                 "Text uses the deterministic Phase 06 hash tokenizer; tokens have no pretrained semantic meaning."
             )
+        if decoder_failures:
+            record["known_warnings"].append(
+                f"Excluded {len(decoder_failures)} UCF101 sample(s) after explicit video decode failures; "
+                "see decoder_failures in this record."
+            )
         record.update(
             {
                 "status": "validated",
@@ -617,6 +680,7 @@ def run_benchmark_experiment(
                 "root_dir": str(result.root_dir),
                 "splits": split_summary,
                 "validation": validation_summary,
+                "decoder_failures": decoder_failures,
                 "dataset_manifest": {
                     "path": str(dataset_manifest_path),
                     "sha256": _hash_file(dataset_manifest_path),
@@ -681,13 +745,6 @@ def run_benchmark_experiment(
             train_loader, validation_loader, max_epochs=max_epochs_this_call
         )
         training_seconds = time.perf_counter() - started
-        validation_predictions, validation_inference_seconds, validation_loss = engine.predict(
-            validation_loader, split_name="validation"
-        )
-        validation_analysis = analyze_predictions(
-            validation_predictions, class_names, average=training_config.metric_average
-        )
-        validation_analysis["metrics"]["loss"] = validation_loss
         stopped_early = (
             training_config.early_stopping_patience is not None
             and engine.epochs_without_improvement >= training_config.early_stopping_patience
@@ -695,6 +752,21 @@ def run_benchmark_experiment(
         run_complete = engine.start_epoch > training_config.epochs or stopped_early
         test_analysis = None
         test_inference_seconds = None
+        manager = CheckpointManager(training_config.checkpoint_dir)
+        if run_complete:
+            try:
+                manager.load_model(engine.model, "best")
+            except FileNotFoundError as exc:
+                raise BenchmarkingError(
+                    "Completed training has no best validation checkpoint to evaluate."
+                ) from exc
+        validation_predictions, validation_inference_seconds, validation_loss = engine.predict(
+            validation_loader, split_name="validation"
+        )
+        validation_analysis = analyze_predictions(
+            validation_predictions, class_names, average=training_config.metric_average
+        )
+        validation_analysis["metrics"]["loss"] = validation_loss
         if run_complete:
             test_predictions, test_inference_seconds, test_loss = engine.predict(
                 test_loader, split_name="test"
@@ -703,7 +775,6 @@ def run_benchmark_experiment(
                 test_predictions, class_names, average=training_config.metric_average
             )
             test_analysis["metrics"]["loss"] = test_loss
-        manager = CheckpointManager(training_config.checkpoint_dir)
         latest_path = manager.resolve("latest").resolve()
         try:
             best_path = manager.resolve("best").resolve()
@@ -731,6 +802,7 @@ def run_benchmark_experiment(
                 "checkpoint_references": {
                     "latest": str(latest_path),
                     "best": str(best_path) if best_path else None,
+                    "evaluation": "best" if run_complete else "latest",
                     "latest_size_bytes": latest_path.stat().st_size,
                     "best_size_bytes": best_path.stat().st_size if best_path else None,
                 },

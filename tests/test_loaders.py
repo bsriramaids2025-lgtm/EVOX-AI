@@ -1,4 +1,5 @@
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -75,3 +76,47 @@ def test_video_missing_backend_graceful_error(
         inspect_video_metadata(vid_path)
     with pytest.raises(VideoBackendError, match="opencv-python"):
         load_video_frames(vid_path, num_frames=4)
+
+
+def test_video_loader_reports_a_failed_sampled_frame(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from evox.data.loaders.video import VideoLoadError
+
+    path = tmp_path / "partial.avi"
+    path.write_bytes(b"fixture")
+
+    class Capture:
+        index = -1
+
+        def isOpened(self):
+            return True
+
+        def get(self, prop):
+            return 4 if prop == 1 else 25.0
+
+        def set(self, _prop, frame_index):
+            self.index = frame_index
+            return True
+
+        def read(self):
+            if self.index == 3:
+                return False, None
+            return True, np.zeros((2, 2, 3), dtype=np.uint8)
+
+        def release(self):
+            pass
+
+    capture = Capture()
+    backend = SimpleNamespace(
+        VideoCapture=lambda _path: capture,
+        CAP_PROP_FRAME_COUNT=1,
+        CAP_PROP_FPS=2,
+        CAP_PROP_POS_FRAMES=3,
+        COLOR_BGR2RGB=4,
+        cvtColor=lambda frame, _code: frame,
+    )
+    monkeypatch.setattr("evox.data.loaders.video._get_cv2", lambda: backend)
+
+    with pytest.raises(VideoLoadError, match="sampled frame 3 of 4"):
+        load_video_frames(path, num_frames=4)

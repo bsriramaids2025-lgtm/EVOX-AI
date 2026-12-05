@@ -333,6 +333,21 @@ def test_ucf101_adapter_strict_validation_and_protocols(tmp_path: Path) -> None:
         adapter.load_samples(split="train", split_protocol=2)
 
 
+def test_ucf101_accepts_official_filename_casing_difference(tmp_path: Path) -> None:
+    class_dir = tmp_path / "HandstandPushups"
+    class_dir.mkdir()
+    filename = "v_HandStandPushups_g08_c01.avi"
+    (class_dir / filename).write_bytes(b"avi")
+    (tmp_path / "trainlist01.txt").write_text(
+        f"HandstandPushups/{filename} 1\n", encoding="utf-8"
+    )
+
+    samples = UCF101Adapter(tmp_path).load_samples(split="train", split_protocol=1)
+
+    assert samples[0].label == "HandstandPushups"
+    assert samples[0].group_id == "HandstandPushups_g08"
+
+
 def test_load_benchmark_samples_config_and_validation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -370,7 +385,7 @@ def test_load_benchmark_samples_config_and_validation(
     manifest_path = tmp_path / "manifests" / "cifar10.json"
     res.save_manifest(manifest_path, include_checksums=True)
     manifest = DatasetManifest.load_json(manifest_path)
-    assert manifest.dataset_revision == "unversioned-local-python-archive"
+    assert manifest.dataset_revision == "official-python-archive-md5-c58f30108f718f92721af3b95e74349a"
     assert manifest.source_url == "https://www.cs.toronto.edu/~kriz/cifar.html"
     assert manifest.license_status.startswith("unverified")
     assert {sample.split for sample in manifest.samples} == {"train", "val", "test"}

@@ -717,7 +717,7 @@ class UCF101Adapter(BaseDatasetAdapter):
                 raise DatasetAdapterError(
                     f"UCF101 filename '{video_path.name}' does not match 'v_<Action>_g<XX>_c<YY>' convention."
                 )
-            if match.group(1) != label:
+            if match.group(1).casefold() != label.casefold():
                 raise DatasetAdapterError(
                     f"UCF101 class/path mismatch: directory '{label}' does not match "
                     f"filename action '{match.group(1)}' in '{rel_path}'."
@@ -921,10 +921,10 @@ def load_benchmark_samples(
         raise DatasetAdapterError("split_protocol must be integer 1, 2, or 3.")
 
     dataset_revisions = {
-        "cifar10": "unversioned-local-python-archive",
-        "ag_news": "unversioned-local-hub-export",
+        "cifar10": "official-python-archive-md5-c58f30108f718f92721af3b95e74349a",
+        "ag_news": "huggingface-parquet-convert-4efd5262b756aee7a12710ca78c74aa258660063",
         "speech_commands": "v0.02",
-        "ucf101": "unversioned-local-copy",
+        "ucf101": "official-rar-sha256-ca8dfadb4c891cb11316f94d52b6b0ac2a11994e67a0cae227180cd160bd8e55-splits-sha256-5c0d1a53b8ed364a2ac830a73f405e51bece7d98ce1254fd19ed4a36b224bd27",
     }
     dataset_sources = {
         "cifar10": "https://www.cs.toronto.edu/~kriz/cifar.html",
