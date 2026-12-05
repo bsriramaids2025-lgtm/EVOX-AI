@@ -2,7 +2,7 @@
 
 **Experience-Driven Self-Adaptive Multimodal Intelligence.**
 
-EVOX-AI is a modular research and engineering framework for multimodal intelligence, continual learning, and experience-driven adaptation across vision, audio, and text modalities.
+EVOX-AI is a modular research and engineering framework for multimodal intelligence, continual learning, and experience-driven adaptation across image, audio, text, and video modalities.
 
 ## Repository Structure
 
@@ -19,6 +19,7 @@ EVOX-AI/
 │       ├── data/            # Dataset loaders and preprocessing
 │       ├── encoders/        # Modality-specific encoders
 │       ├── fusion/          # Multimodal fusion modules
+│       ├── models/          # Configurable multimodal model architecture
 │       ├── learning/        # Continual and self-adaptive learning logic
 │       ├── memory/          # Experience replay and memory buffers
 │       ├── tasks/           # Downstream task definitions
@@ -170,6 +171,22 @@ pipeline = UnifiedDataPipeline.from_yaml("configs/pipeline.yaml")
 batch = next(iter(pipeline.build_dataloader(benchmark, split="train")))
 images = batch["modalities"]["image"]  # float32 (B, 3, 224, 224), CPU
 labels = batch["labels"]              # int64 (B,)
+```
+
+## Multimodal Model Architecture (Phase 07)
+
+The configurable `MultimodalModel` provides lightweight image, audio, text,
+and video encoders, modality-specific projections, and mask-aware concatenation
+or mean fusion. It consumes Phase 06 batch mappings and returns structured
+features; it does not train models or establish semantic alignment between the
+independent benchmark datasets. See [MODEL_ARCHITECTURE.md](docs/MODEL_ARCHITECTURE.md).
+
+```python
+from evox.models import ModelConfig, MultimodalModel
+
+model = MultimodalModel(ModelConfig.from_yaml("configs/model.yaml"))
+output = model(batch)
+fused_features = output.fused_embedding  # (B, 128)
 ```
 
 ## Development Workflow

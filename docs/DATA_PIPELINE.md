@@ -93,3 +93,6 @@ limits remain in `configs/data.yaml`. The two configs are intentionally
 separate: pass the `BenchmarkLoadResult` to `build_dataloader()` to carry its
 root and choose a split. There is no cross-dataset semantic alignment or
 cross-modal benchmark claim in this pipeline.
+
+The downstream Phase 07 encoders and fusion layer are documented in
+[`MODEL_ARCHITECTURE.md`](MODEL_ARCHITECTURE.md).

@@ -1,0 +1,32 @@
+# Lightweight model defaults. Keep input_size/vocabulary settings consistent
+# with configs/pipeline.yaml when those preprocessing values are customized.
+model:
+  embedding_dim: 128
+  dropout: 0.1
+  normalization: layernorm # layernorm | none
+  modalities: [image, audio, text, video]
+  fusion:
+    strategy: concat # concat | masked_mean
+  image:
+    input_channels: 3
+    input_size: [224, 224]
+    channels: [32, 64, 128]
+    feature_dim: 128
+  audio:
+    input_channels: 1
+    channels: [16, 32, 64]
+    feature_dim: 128
+  text:
+    vocab_size: 30000
+    embedding_dim: 128
+    feature_dim: 128
+    max_length: 128
+    num_heads: 4
+    num_layers: 2
+    feedforward_dim: 256
+    pad_token_id: 0
+  video:
+    input_channels: 3
+    input_size: [224, 224]
+    channels: [16, 32, 64]
+    feature_dim: 128

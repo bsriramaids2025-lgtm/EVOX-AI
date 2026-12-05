@@ -1,5 +1,6 @@
 """Modality encoder interfaces for EVOX-AI."""
 
+from evox.encoders.audio import AudioEncoder
 from evox.encoders.base import (
     BaseAudioEncoder,
     BaseImageEncoder,
@@ -7,6 +8,9 @@ from evox.encoders.base import (
     BaseTextEncoder,
     BaseVideoEncoder,
 )
+from evox.encoders.image import ImageEncoder
+from evox.encoders.text import TextEncoder
+from evox.encoders.video import VideoEncoder
 
 __all__ = [
     "BaseAudioEncoder",
@@ -14,4 +18,8 @@ __all__ = [
     "BaseModalityEncoder",
     "BaseTextEncoder",
     "BaseVideoEncoder",
+    "AudioEncoder",
+    "ImageEncoder",
+    "TextEncoder",
+    "VideoEncoder",
 ]

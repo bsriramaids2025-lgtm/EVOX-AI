@@ -23,3 +23,11 @@ Dataset split selection stays in the Sprint 05 adapter API and `configs/data.yam
 Preprocessing and batching are configured separately in `configs/pipeline.yaml`.
 This separation preserves official split membership and existing Phase 05
 interfaces while letting the unified layer focus on model-ready tensors.
+
+Phase 07 adds configurable modality encoders, projections into a common
+embedding dimension, and mask-aware fusion. `MultimodalModel` consumes the
+Phase 06 batch mapping and retains compact per-modality features with source
+batch indices. It encodes only rows marked present and fuses only available
+modalities. See [MODEL_ARCHITECTURE.md](MODEL_ARCHITECTURE.md) for the model
+contracts and limitations. No training objective or cross-modal semantic
+alignment is implemented.
