@@ -92,3 +92,57 @@ class AudioEncoder(nn.Module, BaseAudioEncoder):
 
     def forward(self, inputs: torch.Tensor, attention_mask: torch.Tensor | None = None) -> torch.Tensor:
         return self.encode(inputs, attention_mask)
+
+
+class LogMelAudioEncoder(nn.Module, BaseAudioEncoder):
+    """Log-mel spectrogram + 2D CNN audio encoder with BatchNorm2d."""
+
+    def __init__(
+        self,
+        sample_rate: int = 16000,
+        n_fft: int = 400,
+        hop_length: int = 160,
+        n_mels: int = 64,
+        channels: Sequence[int] = (32, 64, 128),
+        feature_dim: int = 128,
+    ) -> None:
+        nn.Module.__init__(self)
+        BaseAudioEncoder.__init__(self, feature_dim)
+        import torchaudio.transforms as AT
+
+        self.mel = AT.MelSpectrogram(
+            sample_rate=sample_rate,
+            n_fft=n_fft,
+            hop_length=hop_length,
+            n_mels=n_mels,
+        )
+        layers: list[nn.Module] = []
+        in_ch = 1
+        for out_ch in channels:
+            layers.extend(
+                [
+                    nn.Conv2d(in_ch, out_ch, kernel_size=3, stride=2, padding=1, bias=False),
+                    nn.BatchNorm2d(out_ch),
+                    nn.GELU(),
+                ]
+            )
+            in_ch = out_ch
+        self.conv = nn.Sequential(*layers)
+        self.pool = nn.AdaptiveAvgPool2d(1)
+        self.head = nn.Linear(in_ch, feature_dim)
+
+    def encode(self, inputs: torch.Tensor, attention_mask: torch.Tensor | None = None) -> torch.Tensor:
+        if not isinstance(inputs, torch.Tensor) or inputs.ndim != 3:
+            raise ValueError("Audio input must have shape (B,C,T).")
+        if attention_mask is not None:
+            inputs = inputs.masked_fill(~attention_mask[:, None, :], 0.0)
+        mono = inputs.mean(dim=1, keepdim=True)
+        mel = self.mel(mono).clamp_min(1e-6).log()
+        mean = mel.mean(dim=(-2, -1), keepdim=True)
+        std = mel.std(dim=(-2, -1), keepdim=True).clamp_min(1e-5)
+        norm_mel = (mel - mean) / std
+        feats = self.pool(self.conv(norm_mel)).flatten(1)
+        return self.head(feats)
+
+    def forward(self, inputs: torch.Tensor, attention_mask: torch.Tensor | None = None) -> torch.Tensor:
+        return self.encode(inputs, attention_mask)

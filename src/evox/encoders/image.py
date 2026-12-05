@@ -24,6 +24,8 @@ class ImageEncoder(nn.Module, BaseImageEncoder):
         input_size: tuple[int, int] = (224, 224),
         channels: Sequence[int] = (32, 64, 128),
         feature_dim: int = 128,
+        use_batchnorm: bool = False,
+        use_residual: bool = False,
     ) -> None:
         nn.Module.__init__(self)
         BaseImageEncoder.__init__(self, feature_dim)
@@ -44,12 +46,16 @@ class ImageEncoder(nn.Module, BaseImageEncoder):
         layers: list[nn.Module] = []
         in_channels = input_channels
         for out_channels in self.channels:
-            layers.extend(
-                [
-                    nn.Conv2d(in_channels, out_channels, kernel_size=3, stride=2, padding=1),
-                    nn.GELU(),
-                ]
-            )
+            conv = nn.Conv2d(in_channels, out_channels, kernel_size=3, stride=2, padding=1, bias=not use_batchnorm)
+            block: list[nn.Module] = [conv]
+            if use_batchnorm:
+                block.append(nn.BatchNorm2d(out_channels))
+            block.append(nn.GELU())
+            if use_residual:
+                block.append(
+                    _ResidualConv2dBlock(out_channels, use_batchnorm=use_batchnorm)
+                )
+            layers.extend(block)
             in_channels = out_channels
         self.features = nn.Sequential(*layers)
         self.pool = nn.AdaptiveAvgPool2d(1)
@@ -70,3 +76,42 @@ class ImageEncoder(nn.Module, BaseImageEncoder):
         return self.head(self.pool(features).flatten(1))
 
     forward = encode
+
+
+class _ResidualConv2dBlock(nn.Module):
+    """Lightweight residual 3x3 Conv2d block preserving spatial dimensions."""
+
+    def __init__(self, channels: int, use_batchnorm: bool = True) -> None:
+        super().__init__()
+        self.conv1 = nn.Conv2d(channels, channels, kernel_size=3, padding=1, bias=not use_batchnorm)
+        self.bn1 = nn.BatchNorm2d(channels) if use_batchnorm else nn.Identity()
+        self.act = nn.GELU()
+        self.conv2 = nn.Conv2d(channels, channels, kernel_size=3, padding=1, bias=not use_batchnorm)
+        self.bn2 = nn.BatchNorm2d(channels) if use_batchnorm else nn.Identity()
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        out = self.act(self.bn1(self.conv1(x)))
+        out = self.bn2(self.conv2(out))
+        return self.act(x + out)
+
+
+class ImageAugmenter(nn.Module):
+    """Training-time random crop (with reflection/zero padding) and horizontal flip."""
+
+    def __init__(self, padding: int = 4, flip_prob: float = 0.5) -> None:
+        super().__init__()
+        self.padding = padding
+        self.flip_prob = flip_prob
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if not self.training:
+            return x
+        b, c, h, w = x.shape
+        if self.padding > 0:
+            padded = nn.functional.pad(x, (self.padding, self.padding, self.padding, self.padding), mode="reflect")
+            top = torch.randint(0, 2 * self.padding + 1, (1,)).item()
+            left = torch.randint(0, 2 * self.padding + 1, (1,)).item()
+            x = padded[:, :, top : top + h, left : left + w]
+        if self.flip_prob > 0.0 and torch.rand(1).item() < self.flip_prob:
+            x = torch.flip(x, dims=[-1])
+        return x

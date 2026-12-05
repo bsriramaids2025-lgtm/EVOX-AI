@@ -101,3 +101,68 @@ class TextEncoder(nn.Module, BaseTextEncoder):
         self, inputs: torch.Tensor, attention_mask: torch.Tensor | None = None
     ) -> torch.Tensor:
         return self.encode(inputs, attention_mask)
+
+
+class VocabTokenizer:
+    """Vocabulary-based tokenizer built strictly from training-split texts.
+
+    Reserves ``0`` for ``<PAD>`` and ``1`` for ``<UNK>``.
+    """
+
+    PAD_TOKEN = "<PAD>"
+    UNK_TOKEN = "<UNK>"
+    PAD_ID = 0
+    UNK_ID = 1
+
+    def __init__(self, max_vocab_size: int = 20_000, min_freq: int = 1) -> None:
+        if max_vocab_size < 3:
+            raise ValueError("max_vocab_size must be at least 3.")
+        if min_freq < 1:
+            raise ValueError("min_freq must be at least 1.")
+        self.max_vocab_size = max_vocab_size
+        self.min_freq = min_freq
+        self.token_to_id: dict[str, int] = {
+            self.PAD_TOKEN: self.PAD_ID,
+            self.UNK_TOKEN: self.UNK_ID,
+        }
+
+    def fit(self, texts: list[str]) -> "VocabTokenizer":
+        from collections import Counter
+
+        counts: Counter[str] = Counter()
+        for text in texts:
+            counts.update(text.lower().split())
+
+        for token, freq in counts.most_common():
+            if freq < self.min_freq:
+                continue
+            if len(self.token_to_id) >= self.max_vocab_size:
+                break
+            if token not in self.token_to_id:
+                self.token_to_id[token] = len(self.token_to_id)
+        return self
+
+    @property
+    def vocab_size(self) -> int:
+        return len(self.token_to_id)
+
+    def encode_batch(
+        self, texts: list[str], max_length: int = 128
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        if not texts:
+            raise ValueError("texts must be a non-empty list.")
+        token_rows: list[list[int]] = []
+        mask_rows: list[list[bool]] = []
+        for text in texts:
+            ids = [self.token_to_id.get(tok, self.UNK_ID) for tok in text.lower().split()[:max_length]]
+            if not ids:
+                ids = [self.UNK_ID]
+            pad_len = max_length - len(ids)
+            mask = [True] * len(ids) + [False] * pad_len
+            ids = ids + [self.PAD_ID] * pad_len
+            token_rows.append(ids)
+            mask_rows.append(mask)
+        return (
+            torch.tensor(token_rows, dtype=torch.long),
+            torch.tensor(mask_rows, dtype=torch.bool),
+        )

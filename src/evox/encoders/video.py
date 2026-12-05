@@ -17,10 +17,16 @@ class VideoEncoder(nn.Module, BaseVideoEncoder):
     ``(B,feature_dim)``.
     """
 
-    def __init__(self, frame_encoder: ImageEncoder) -> None:
+    def __init__(self, frame_encoder: ImageEncoder, temporal_modeling: bool = False) -> None:
         nn.Module.__init__(self)
         BaseVideoEncoder.__init__(self, frame_encoder.embedding_dim)
         self.frame_encoder = frame_encoder
+        self.temporal_conv: nn.Module | None = None
+        if temporal_modeling:
+            self.temporal_conv = nn.Sequential(
+                nn.Conv1d(self.embedding_dim, self.embedding_dim, kernel_size=3, padding=1),
+                nn.GELU(),
+            )
 
     def encode(self, inputs: torch.Tensor, frame_mask: torch.Tensor) -> torch.Tensor:
         if not isinstance(inputs, torch.Tensor) or inputs.ndim != 5:
@@ -51,6 +57,10 @@ class VideoEncoder(nn.Module, BaseVideoEncoder):
         scattered = encoded.new_zeros((batch * frames, self.embedding_dim))
         scattered[flat_mask] = encoded
         by_frame = scattered.view(batch, frames, self.embedding_dim)
+        if self.temporal_conv is not None:
+            t_in = by_frame.transpose(1, 2)
+            t_out = self.temporal_conv(t_in).transpose(1, 2)
+            by_frame = (by_frame + t_out) * frame_mask.unsqueeze(-1).to(by_frame.dtype)
         return by_frame.sum(dim=1) / counts.to(by_frame.dtype).unsqueeze(1)
 
     def forward(self, inputs: torch.Tensor, frame_mask: torch.Tensor) -> torch.Tensor:
