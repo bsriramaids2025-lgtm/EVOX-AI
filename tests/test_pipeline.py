@@ -117,6 +117,25 @@ def test_audio_resamples_channels_and_pads_variable_lengths() -> None:
     a, b = ds[0].modalities["audio"], ds[1].modalities["audio"]
     assert a.shape == (1, 160) and b.shape == (1, 160)
     assert a.dtype == torch.float32
+    capped = _pipeline(
+        audio={
+            "sample_rate": 16_000,
+            "max_duration_seconds": 0.005,
+            "channels": "mono",
+        }
+    ).build_dataset(
+        [
+            _sample(
+                "cap",
+                "audio",
+                torch.ones(2, 160),
+                label=0,
+                metadata={"sample_rate": 16_000},
+            )
+        ],
+        root_dir=".",
+    )[0]
+    assert capped.modalities["audio"].shape == (1, 80)
     short = _sample(
         "short", "audio", torch.ones(1, 40), label=0, metadata={"sample_rate": 16_000}
     )

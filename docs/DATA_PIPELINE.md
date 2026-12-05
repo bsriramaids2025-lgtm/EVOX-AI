@@ -62,6 +62,8 @@ preprocessing metadata. A batch mixing dataset names or task names is rejected.
   audio sample rates must agree within a batch; configure a target rate to batch
   clips recorded at different rates. With no rate configured, inputs without
   sample-rate metadata are treated as caller-supplied same-rate audio.
+  Set audio.max_duration_seconds to crop longer waveforms deterministically
+  after configured resampling; a known effective sample rate is required.
 - **Text:** text is stripped, optionally lowercased, split into Unicode word and
   punctuation tokens, then hashed into stable IDs by a lightweight default
   tokenizer. It is deterministic, but is not a pretrained or semantically

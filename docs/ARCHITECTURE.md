@@ -38,3 +38,10 @@ alignment configuration and per-sample alignment provenance from the upstream
 data producer; the engine does not verify that assertion independently. The
 independent benchmark datasets remain unpaired and do not establish
 cross-modal semantic alignment. See [TRAINING.md](TRAINING.md).
+
+Phase 09 adds the local benchmark runner under `evox.benchmarking`. It uses
+the existing adapters and training engine, preserves official test splits,
+records exact subset/preprocessing settings, and exports label-only evaluation
+reports. Comparisons require matching task labels and exact test sample IDs.
+The runner performs no automatic downloads.
+See [BENCHMARKING.md](BENCHMARKING.md).

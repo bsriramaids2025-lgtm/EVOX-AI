@@ -12,6 +12,7 @@ def test_evox_version() -> None:
     "module_name",
     [
         "evox.data",
+        "evox.benchmarking",
         "evox.encoders",
         "evox.fusion",
         "evox.learning",

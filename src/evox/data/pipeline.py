@@ -68,6 +68,7 @@ class PipelineConfig:
     image_std: tuple[float, float, float] = (1.0, 1.0, 1.0)
     audio_sample_rate: int | None = None
     audio_channels: str = "preserve"
+    audio_max_duration_seconds: float | None = None
     max_text_length: int = 128
     text_lowercase: bool = True
     tokenizer_vocab_size: int = 30_000
@@ -112,6 +113,13 @@ class PipelineConfig:
                 raise PipelineError(f"{name} must be an integer >= {minimum}.")
         if self.audio_sample_rate is not None and (isinstance(self.audio_sample_rate, bool) or not isinstance(self.audio_sample_rate, int) or self.audio_sample_rate <= 0):
             raise PipelineError("audio_sample_rate must be a positive integer or null.")
+        if self.audio_max_duration_seconds is not None and (
+            isinstance(self.audio_max_duration_seconds, bool)
+            or not isinstance(self.audio_max_duration_seconds, (int, float))
+            or not math.isfinite(self.audio_max_duration_seconds)
+            or self.audio_max_duration_seconds <= 0
+        ):
+            raise PipelineError("audio_max_duration_seconds must be positive and finite or null.")
         if self.audio_channels not in ("preserve", "mono", "first"):
             raise PipelineError("audio_channels must be 'preserve', 'mono', or 'first'.")
         if not all(isinstance(v, bool) for v in (self.text_lowercase, self.shuffle, self.pin_memory, self.drop_last)):
@@ -176,6 +184,7 @@ class PipelineConfig:
         vocab_size = text.get("vocab_size", 30_000)
         frames = video.get("num_frames", 16)
         sample_rate = audio.get("sample_rate")
+        max_duration = audio.get("max_duration_seconds")
         pad_id = text.get("pad_token_id", 0)
         for name, value, minimum in (
             ("batch_size", batch_size, 1),
@@ -192,6 +201,13 @@ class PipelineConfig:
             isinstance(sample_rate, bool) or not isinstance(sample_rate, int) or sample_rate <= 0
         ):
             raise ConfigError("pipeline.audio.sample_rate must be a positive integer or null.")
+        if max_duration is not None and (
+            isinstance(max_duration, bool)
+            or not isinstance(max_duration, (int, float))
+            or not math.isfinite(max_duration)
+            or max_duration <= 0
+        ):
+            raise ConfigError("pipeline.audio.max_duration_seconds must be positive and finite or null.")
         channels = audio.get("channels", "preserve")
         if channels not in ("preserve", "mono", "first"):
             raise ConfigError("pipeline.audio.channels must be 'preserve', 'mono', or 'first'.")
@@ -222,6 +238,7 @@ class PipelineConfig:
             image_std=triple(image.get("std", [1, 1, 1]), "image.std", positive=True),
             audio_sample_rate=sample_rate,
             audio_channels=channels,
+            audio_max_duration_seconds=max_duration,
             max_text_length=max_length,
             text_lowercase=bool_values["text_lowercase"],
             tokenizer_vocab_size=vocab_size,
@@ -312,6 +329,14 @@ def _prepare_audio(value: torch.Tensor, config: PipelineConfig, source_sample_ra
             raise PipelineError("Audio sample rate metadata must be a positive integer.")
         if source_sample_rate != config.audio_sample_rate:
             value = AF.resample(value, orig_freq=source_sample_rate, new_freq=config.audio_sample_rate)
+    if config.audio_max_duration_seconds is not None:
+        effective_rate = config.audio_sample_rate or source_sample_rate
+        if effective_rate is None:
+            raise PipelineError(
+                "A source audio sample rate is required when audio_max_duration_seconds is configured."
+            )
+        max_samples = max(1, round(config.audio_max_duration_seconds * effective_rate))
+        value = value[:, :max_samples]
     if config.audio_channels == "mono" and value.shape[0] > 1:
         value = value.mean(dim=0, keepdim=True)
     elif config.audio_channels == "first":
@@ -485,6 +510,7 @@ class MultimodalDataset(Dataset[PipelineSample]):
                 **raw.preprocessing,
                 "image_size": self.config.image_size,
                 "audio_sample_rate": self.config.audio_sample_rate,
+                "audio_max_duration_seconds": self.config.audio_max_duration_seconds,
                 "audio_channels": self.config.audio_channels,
                 "text_max_length": self.config.max_text_length,
                 "video_frames": self.config.video_frames,

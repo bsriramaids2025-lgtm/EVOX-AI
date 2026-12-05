@@ -127,7 +127,7 @@ benchmarks:
     subset_limit: null
 ```
 
-- CIFAR-10 and AG News keep official train and test membership separate. Validation is carved only from official train using the configured train/validation ratio. `subset_limit` also caps the official test partition; set it to `null` to use the full test set.
+- CIFAR-10 and AG News keep official train and test membership separate. Validation is carved only from official train using the configured train/validation ratio. `subset_limit` caps selected official partitions as before. An optional `test_subset_limit` overrides the test cap independently; it defaults to `subset_limit` for backward compatibility and can be set to `null` to use the full test partition with a smaller training subset.
 - Speech Commands uses its official train/validation/test assignments. Speaker IDs are recorded and cross-split speaker overlap is rejected.
 - UCF101 uses the selected official train/test protocol files, checks that action groups do not cross partitions, and carves validation from official train with group-aware splitting. `group_aware` must be true when a validation split is requested.
 - `subset_limit` is applied independently to each official partition before any train/validation carve. Selection is deterministic for the configured seed and round-robins across labels. When the limit is smaller than the number of classes, not every class can be represented.
@@ -166,12 +166,35 @@ SHA-256 checksums are optional because calculating them for every audio/video fi
 
 ### License status
 
-- Speech Commands v0.02’s dataset card declares CC BY 4.0; include required attribution.
-- The CIFAR-10 source page does not provide a verified redistribution license for this project.
-- The AG News Hugging Face card marks its license `unknown` and describes the source corpus as for non-commercial activity; that does not establish a redistribution license for the article text.
-- The UCF101 source page does not establish redistribution terms here; do not infer permission from academic usage or from terms for a different UCF dataset.
+- The [Speech Commands v0.02 dataset card](https://huggingface.co/datasets/google/speech_commands) declares CC BY 4.0. Preserve attribution and review the card's use considerations.
+- The [CIFAR-10 creator page](https://www.cs.toronto.edu/~kriz/cifar.html) describes the data and requests citation but does not state a license. Treat its reuse and redistribution terms as unverified.
+- The [AG News dataset card](https://huggingface.co/datasets/fancyzhx/ag_news) currently marks the license as unknown. That card does not establish redistribution permission for the included article text.
+- The [official UCF101 page](https://www.crcv.ucf.edu/research/data-sets/ucf101/) describes the benchmark and its split protocol but does not state a dataset license. Do not infer permission from academic usage or from terms for a different UCF dataset.
 
 Verify authoritative terms before use, publication, or redistribution. No dataset download or benchmark experiment is claimed by this guide.
+
+### Separate training and test subset limits
+
+Existing configurations still apply `subset_limit` to both development and
+test partitions unless an explicit test limit is configured. Benchmark
+experiments use a bounded training subset and keep the complete official test
+split for comparable evaluations:
+
+```yaml
+benchmarks:
+  cifar10:
+    subset_limit: 1000
+    test_subset_limit: null
+```
+
+The Python API can also set these values without editing the base YAML:
+
+```python
+result = load_benchmark_samples(
+    "cifar10",
+    overrides={"subset_limit": 1000, "test_subset_limit": None, "seed": 42},
+)
+```
 
 ### Colab / Kaggle
 

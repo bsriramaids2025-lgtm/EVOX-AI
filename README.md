@@ -201,6 +201,16 @@ provenance; the independent benchmark datasets are not paired and do not
 demonstrate cross-modal semantic understanding. See [TRAINING.md](docs/TRAINING.md)
 and the [example config](configs/training.yaml).
 
+## Real Dataset Benchmarking (Phase 09)
+
+The local-only runner provides small, medium, and full profiles for CIFAR-10,
+AG News, Speech Commands, and UCF101. It validates selected data, trains each
+task independently, writes metrics/confusion/error reports, and compares runs
+only when they share the exact test sample IDs. Dataset downloads remain
+manual and licenses are documented with their verified/unknown status. See
+[BENCHMARKING.md](docs/BENCHMARKING.md); no real benchmark results are claimed
+until a configured local dataset is run.
+
 ## Development Workflow
 
 - **Primary Implementation:** Antigravity

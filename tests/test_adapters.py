@@ -357,6 +357,16 @@ def test_load_benchmark_samples_config_and_validation(
     assert len(decoded_test) == 3
     assert decoded_test[0][1].shape == (3, 32, 32)
     assert decoded_test[0][1].dtype == torch.uint8
+    full_test = load_benchmark_samples(
+        "cifar10",
+        config_path=cfg_path,
+        overrides={"subset_limit": 2, "test_subset_limit": None, "seed": 19},
+    )
+    assert len(full_test.splits["train"]) + len(full_test.splits["val"]) == 2
+    assert len(full_test.splits["test"]) == 4
+    assert full_test.test_subset_limit is None
+    full_manifest = full_test.to_manifest()
+    assert full_manifest.subset_selection["test_limit_per_official_split"] is None
     manifest_path = tmp_path / "manifests" / "cifar10.json"
     res.save_manifest(manifest_path, include_checksums=True)
     manifest = DatasetManifest.load_json(manifest_path)

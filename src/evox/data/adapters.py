@@ -10,7 +10,8 @@ import random
 import re
 from abc import ABC, abstractmethod
 from collections import defaultdict
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from math import isfinite
 from pathlib import Path
 from pathlib import PurePosixPath, PureWindowsPath
@@ -47,6 +48,8 @@ class BenchmarkLoadResult:
     license_status: str
     label_mapping: dict[str, int | str]
     preprocessing: dict[str, Any]
+    test_subset_limit: int | None = None
+    split_ratios: dict[str, float] = field(default_factory=dict)
 
     def to_manifest(self, *, include_checksums: bool = False) -> DatasetManifest:
         """Build a serializable manifest for the loaded samples.
@@ -94,12 +97,14 @@ class BenchmarkLoadResult:
             preprocessing=dict(self.preprocessing),
             subset_selection={
                 "limit_per_official_split": self.subset_limit,
+                "test_limit_per_official_split": self.test_subset_limit,
                 "strategy": "seeded_class_balanced_round_robin_v1",
                 "seed": self.seed,
             },
             dataset_metadata={
                 "license_status": self.license_status,
                 "group_aware_custom_split": self.group_aware,
+                "split_ratios": dict(self.split_ratios),
                 "checksum_policy": "sha256" if include_checksums else "not_computed",
             },
             samples=records,
@@ -825,6 +830,8 @@ class UCF101Adapter(BaseDatasetAdapter):
 def load_benchmark_samples(
     dataset_name: str,
     config_path: str | Path = "configs/data.yaml",
+    *,
+    overrides: Mapping[str, Any] | None = None,
 ) -> BenchmarkLoadResult:
     """Load configured benchmark samples without mixing official test partitions.
 
@@ -848,6 +855,30 @@ def load_benchmark_samples(
         raise ConfigError("'benchmarks' must be a YAML mapping.")
     if dataset_name not in benchmarks:
         raise DatasetAdapterError(f"Benchmark '{dataset_name}' not configured in '{path}'.")
+
+    if overrides is not None:
+        if not isinstance(overrides, Mapping):
+            raise ConfigError("benchmark overrides must be a mapping.")
+        allowed_overrides = {
+            "root_dir", "subset_limit", "test_subset_limit", "seed", "split_protocol", "split_files"
+        }
+        unexpected = set(overrides) - allowed_overrides
+        if unexpected:
+            raise ConfigError(f"Unsupported benchmark override(s): {sorted(unexpected)}.")
+        if "seed" in overrides:
+            cfg = dict(cfg)
+            cfg["splits"] = dict(cfg.get("splits", {}))
+            cfg["splits"]["seed"] = overrides["seed"]
+        if any(name != "seed" for name in overrides):
+            cfg = dict(cfg)
+            cfg["benchmarks"] = dict(benchmarks)
+            cfg["benchmarks"][dataset_name] = dict(benchmarks[dataset_name])
+            for name in (
+                "root_dir", "subset_limit", "test_subset_limit", "split_protocol", "split_files"
+            ):
+                if name in overrides:
+                    cfg["benchmarks"][dataset_name][name] = overrides[name]
+            benchmarks = cfg["benchmarks"]
 
     splits_cfg = cfg.get("splits", {})
     if not isinstance(splits_cfg, dict):
@@ -884,6 +915,8 @@ def load_benchmark_samples(
         raise DatasetAdapterError("subset_limit must be a positive integer or null.")
     split_protocol = bench_cfg.get("split_protocol", 1)
     _validate_limit(subset_limit)
+    test_subset_limit = bench_cfg.get("test_subset_limit", subset_limit)
+    _validate_limit(test_subset_limit)
     if isinstance(split_protocol, bool) or not isinstance(split_protocol, int) or split_protocol not in (1, 2, 3):
         raise DatasetAdapterError("split_protocol must be integer 1, 2, or 3.")
 
@@ -959,7 +992,7 @@ def load_benchmark_samples(
     if dataset_name in ("cifar10", "ag_news"):
         adapter = CIFAR10Adapter(root_dir) if dataset_name == "cifar10" else AGNewsAdapter(root_dir)
         official_train = adapter.load_samples(split="train", limit=subset_limit, seed=seed)
-        official_test = adapter.load_samples(split="test", limit=subset_limit, seed=seed)
+        official_test = adapter.load_samples(split="test", limit=test_subset_limit, seed=seed)
         train, val = _split_development_samples(
             official_train,
             train_ratio=train_ratio,
@@ -974,7 +1007,7 @@ def load_benchmark_samples(
         splits = {
             "train": adapter.load_samples(split="train", limit=subset_limit, seed=seed),
             "val": adapter.load_samples(split="val", limit=subset_limit, seed=seed),
-            "test": adapter.load_samples(split="test", limit=subset_limit, seed=seed),
+            "test": adapter.load_samples(split="test", limit=test_subset_limit, seed=seed),
         }
         _assert_group_disjoint(splits, "Speech Commands")
         protocol_name = "official_train_val_test"
@@ -1002,7 +1035,7 @@ def load_benchmark_samples(
         official_splits = {
             split_name: adapter.load_samples(
                 split=split_name,
-                limit=subset_limit,
+                limit=subset_limit if split_name == "train" else test_subset_limit,
                 seed=seed,
                 split_protocol=split_protocol,
                 split_file=split_paths[split_name],
@@ -1049,6 +1082,12 @@ def load_benchmark_samples(
         license_status=license_status,
         label_mapping=label_mapping,
         preprocessing=dict(preprocessing),
+        test_subset_limit=test_subset_limit,
+        split_ratios={
+            "train_ratio": train_ratio,
+            "validation_ratio": val_ratio,
+            "test_ratio": test_ratio,
+        },
     )
 
 

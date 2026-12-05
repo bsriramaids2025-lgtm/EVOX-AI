@@ -210,6 +210,16 @@ class TrainingEngine:
                         f"Test data overlaps training or validation sample IDs: {sorted(overlap)[:5]}."
                     )
 
+    @property
+    def training_sample_ids(self) -> frozenset[str]:
+        """IDs observed in optimizer-updating passes, exposed for provenance checks."""
+        return frozenset(self._training_sample_ids)
+
+    @property
+    def validation_sample_ids(self) -> frozenset[str]:
+        """IDs observed in validation passes, exposed for provenance checks."""
+        return frozenset(self._validation_sample_ids)
+
     def _encode_targets(self, batch: Mapping[str, Any], output: ClassificationOutput) -> torch.Tensor:
         labels = batch.get("labels")
         indices = output.target_indices
@@ -331,6 +341,64 @@ class TrainingEngine:
         if split_name != "test":
             raise ValueError("evaluate is reserved for the held-out 'test' split.")
         return self._run_epoch(loader, training=False, mode="test")
+
+    def predict(
+        self, loader, *, split_name: str = "test"
+    ) -> tuple[list[dict[str, int | str]], float, float]:
+        """Return label-only prediction records and elapsed inference/data time.
+
+        The result intentionally contains IDs and integer class IDs only; raw
+        media and text are never copied into benchmark error reports.
+        """
+        if split_name not in ("validation", "test"):
+            raise ValueError("predict is available only for validation or test splits.")
+        previous_mode = self.model.training
+        self.model.eval()
+        predictions: list[dict[str, int | str]] = []
+        total_loss = 0.0
+        total_count = 0
+        try:
+            with torch.inference_mode():
+                if self.device.type == "cuda":
+                    torch.cuda.synchronize(self.device)
+                started = time.perf_counter()
+                for batch in loader:
+                    if not isinstance(batch, Mapping):
+                        raise ValueError("Evaluation loaders must yield Phase 06 batch mappings.")
+                    self._check_batch_identity(batch, split_name)
+                    sample_ids = batch.get("sample_ids")
+                    if not isinstance(sample_ids, (list, tuple)) or any(
+                        not isinstance(sample_id, str) for sample_id in sample_ids
+                    ):
+                        raise ValueError("Evaluation requires string sample_ids for error analysis.")
+                    device_batch = self._move_to_device(batch, self.device)
+                    with self._autocast():
+                        output = self.model(device_batch)
+                        targets = self._encode_targets(device_batch, output)
+                    batch_losses = nn.functional.cross_entropy(
+                        output.logits.float(), targets, reduction="none"
+                    )
+                    predicted = output.logits.argmax(dim=1).detach().cpu().tolist()
+                    actual = targets.detach().cpu().tolist()
+                    selected_ids = output.target_indices.detach().cpu().tolist()
+                    total_loss += float(batch_losses.sum().item())
+                    total_count += int(targets.numel())
+                    predictions.extend(
+                        {
+                            "sample_id": sample_ids[index],
+                            "true_label": int(label),
+                            "predicted_label": int(prediction),
+                        }
+                        for index, label, prediction in zip(selected_ids, actual, predicted, strict=True)
+                    )
+                if self.device.type == "cuda":
+                    torch.cuda.synchronize(self.device)
+                duration = time.perf_counter() - started
+        finally:
+            self.model.train(previous_mode)
+        if not predictions:
+            raise ValueError(f"{split_name} loader produced no labelled examples.")
+        return predictions, duration, total_loss / total_count
 
     def _monitor_value(self, metrics: Mapping[str, float]) -> float:
         key = "loss" if self.config.monitor_metric == "validation_loss" else self.config.monitor_metric
