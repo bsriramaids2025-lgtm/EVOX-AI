@@ -1,0 +1,8 @@
+seed: 2026
+modalities: [image, text]
+shared_dim: 64
+temperature: 0.07
+batch_size: 64
+epochs: 10
+learning_rate: 0.002
+checkpoint_dir: experiments/phase21/checkpoints
