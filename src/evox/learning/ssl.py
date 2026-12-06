@@ -215,3 +215,42 @@ class ImageRepresentationConfig:
             learning_rate=float(raw.get("learning_rate", 1e-3)),
             checkpoint_dir=str(raw.get("checkpoint_dir", "experiments/phase17/checkpoints")),
         )
+
+
+@dataclass(frozen=True)
+class AudioRepresentationConfig:
+    """YAML configuration for Phase 18 audio representation learning."""
+
+    seed: int = 2026
+    encoder: str = "multiscale_resnet_audio"
+    sample_rate: int = 16000
+    n_mels: int = 64
+    channels: tuple[int, ...] = (32, 64, 128)
+    feature_dim: int = 128
+    ssl_method: str = "simclr"
+    temperature: float = 0.5
+    batch_size: int = 32
+    epochs: int = 5
+    learning_rate: float = 1e-3
+    checkpoint_dir: str = "experiments/phase18/checkpoints"
+
+    @classmethod
+    def from_yaml(cls, path: str | Path = "configs/audio_representation.yaml") -> "AudioRepresentationConfig":
+        p = Path(path)
+        if not p.is_file():
+            raise FileNotFoundError(f"Audio representation config not found: '{p}'.")
+        raw = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+        return cls(
+            seed=int(raw.get("seed", 2026)),
+            encoder=str(raw.get("encoder", "multiscale_resnet_audio")),
+            sample_rate=int(raw.get("sample_rate", 16000)),
+            n_mels=int(raw.get("n_mels", 64)),
+            channels=tuple(raw.get("channels", [32, 64, 128])),
+            feature_dim=int(raw.get("feature_dim", 128)),
+            ssl_method=str(raw.get("ssl_method", "simclr")),
+            temperature=float(raw.get("temperature", 0.5)),
+            batch_size=int(raw.get("batch_size", 32)),
+            epochs=int(raw.get("epochs", 5)),
+            learning_rate=float(raw.get("learning_rate", 1e-3)),
+            checkpoint_dir=str(raw.get("checkpoint_dir", "experiments/phase18/checkpoints")),
+        )

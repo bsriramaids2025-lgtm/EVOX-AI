@@ -1,0 +1,12 @@
+seed: 2026
+encoder: multiscale_resnet_audio
+sample_rate: 16000
+n_mels: 64
+channels: [32, 64, 128]
+feature_dim: 128
+ssl_method: simclr
+temperature: 0.5
+batch_size: 32
+epochs: 5
+learning_rate: 0.001
+checkpoint_dir: experiments/phase18/checkpoints
