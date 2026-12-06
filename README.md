@@ -4,6 +4,10 @@
 
 EVOX-AI is a modular research and engineering framework for multimodal intelligence, continual learning, and experience-driven adaptation across image, audio, text, and video modalities.
 
+Phase 15 adds opt-in continual-learning primitives. See
+[the technical notes](docs/PHASE15_CONTINUAL_LEARNING.md); no real continual
+learning experiment results are claimed.
+
 ## Repository Structure
 
 ```text

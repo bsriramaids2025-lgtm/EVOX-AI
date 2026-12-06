@@ -84,6 +84,11 @@ class TrainingEngine:
         self,
         config: TrainingConfig,
         model: ClassificationTaskModel | None = None,
+        *,
+        ewc: Any | None = None,
+        lwf_teacher: nn.Module | None = None,
+        lwf_temperature: float = 2.0,
+        lwf_weight: float = 1.0,
     ) -> None:
         self.config = config
         self.device = select_device(config.device)
@@ -97,6 +102,15 @@ class TrainingEngine:
         self.amp_enabled = bool(config.mixed_precision and self.device.type == "cuda")
         self.scaler = torch.amp.GradScaler("cuda", enabled=self.amp_enabled)
         self.criterion = nn.CrossEntropyLoss()
+        self.ewc = ewc
+        self.lwf_teacher = lwf_teacher
+        if self.lwf_teacher is not None:
+            self.lwf_teacher.to(self.device)
+            self.lwf_teacher.eval()
+            for p in self.lwf_teacher.parameters():
+                p.requires_grad = False
+        self.lwf_temperature = float(lwf_temperature)
+        self.lwf_weight = float(lwf_weight)
         self.checkpoints = CheckpointManager(config.checkpoint_dir)
         self.history = TrainingHistory()
         self.start_epoch = 1
@@ -294,6 +308,18 @@ class TrainingEngine:
                         output = self.model(device_batch)
                         targets = self._encode_targets(device_batch, output)
                         loss = self.criterion(output.logits, targets)
+                        if training and self.ewc is not None:
+                            loss = loss + self.ewc.penalty(self.model)
+                        if training and self.lwf_teacher is not None and self.lwf_weight > 0.0:
+                            from evox.learning.continual import lwf_distillation_loss
+
+                            with torch.no_grad():
+                                teacher_output = self.lwf_teacher(device_batch)
+                            loss = loss + self.lwf_weight * lwf_distillation_loss(
+                                output.logits,
+                                teacher_output.logits,
+                                temperature=self.lwf_temperature,
+                            )
                     if not torch.isfinite(loss):
                         raise FloatingPointError(f"Non-finite {mode} loss encountered.")
                     if training:
