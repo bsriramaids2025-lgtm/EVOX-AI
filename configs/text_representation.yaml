@@ -1,0 +1,15 @@
+seed: 2026
+encoder: advanced_transformer
+vocab_size: 5000
+max_length: 64
+embedding_dim: 64
+feature_dim: 64
+num_heads: 4
+num_layers: 2
+feedforward_dim: 128
+pooling: cls
+mask_prob: 0.15
+batch_size: 64
+epochs: 5
+learning_rate: 0.002
+checkpoint_dir: experiments/phase19/checkpoints

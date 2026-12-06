@@ -254,3 +254,48 @@ class AudioRepresentationConfig:
             learning_rate=float(raw.get("learning_rate", 1e-3)),
             checkpoint_dir=str(raw.get("checkpoint_dir", "experiments/phase18/checkpoints")),
         )
+
+
+@dataclass(frozen=True)
+class TextRepresentationConfig:
+    """YAML configuration for Phase 19 text representation learning."""
+
+    seed: int = 2026
+    encoder: str = "advanced_transformer"
+    vocab_size: int = 5000
+    max_length: int = 64
+    embedding_dim: int = 64
+    feature_dim: int = 64
+    num_heads: int = 4
+    num_layers: int = 2
+    feedforward_dim: int = 128
+    pooling: str = "cls"
+    mask_prob: float = 0.15
+    batch_size: int = 64
+    epochs: int = 5
+    learning_rate: float = 2e-3
+    checkpoint_dir: str = "experiments/phase19/checkpoints"
+
+    @classmethod
+    def from_yaml(cls, path: str | Path = "configs/text_representation.yaml") -> "TextRepresentationConfig":
+        p = Path(path)
+        if not p.is_file():
+            raise FileNotFoundError(f"Text representation config not found: '{p}'.")
+        raw = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+        return cls(
+            seed=int(raw.get("seed", 2026)),
+            encoder=str(raw.get("encoder", "advanced_transformer")),
+            vocab_size=int(raw.get("vocab_size", 5000)),
+            max_length=int(raw.get("max_length", 64)),
+            embedding_dim=int(raw.get("embedding_dim", 64)),
+            feature_dim=int(raw.get("feature_dim", 64)),
+            num_heads=int(raw.get("num_heads", 4)),
+            num_layers=int(raw.get("num_layers", 2)),
+            feedforward_dim=int(raw.get("feedforward_dim", 128)),
+            pooling=str(raw.get("pooling", "cls")),
+            mask_prob=float(raw.get("mask_prob", 0.15)),
+            batch_size=int(raw.get("batch_size", 64)),
+            epochs=int(raw.get("epochs", 5)),
+            learning_rate=float(raw.get("learning_rate", 2e-3)),
+            checkpoint_dir=str(raw.get("checkpoint_dir", "experiments/phase19/checkpoints")),
+        )
