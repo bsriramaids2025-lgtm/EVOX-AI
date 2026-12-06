@@ -1,0 +1,11 @@
+project: EVOX-AI
+version: "0.1.0"
+device: cpu
+modalities: [image, text]
+embedding_dim: 64
+num_classes: 4
+fusion_type: transformer
+image_size: [64, 64]
+vocab_size: 5000
+max_length: 32
+checkpoint_path: null
