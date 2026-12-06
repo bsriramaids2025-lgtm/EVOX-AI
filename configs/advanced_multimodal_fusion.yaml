@@ -1,0 +1,10 @@
+seed: 2026
+modalities: [image, text]
+embedding_dim: 64
+num_heads: 4
+transformer_depth: 2
+dropout: 0.1
+batch_size: 64
+epochs: 8
+learning_rate: 0.002
+checkpoint_dir: experiments/phase22/checkpoints
