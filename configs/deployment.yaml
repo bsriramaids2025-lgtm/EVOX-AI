@@ -1,0 +1,9 @@
+device: cpu
+batch_size: 32
+precision: float32
+quantization: dynamic
+compile_model: false
+api:
+  host: 127.0.0.1
+  port: 8000
+checkpoint_dir: experiments/phase23/checkpoints
