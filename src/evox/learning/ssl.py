@@ -299,3 +299,46 @@ class TextRepresentationConfig:
             learning_rate=float(raw.get("learning_rate", 2e-3)),
             checkpoint_dir=str(raw.get("checkpoint_dir", "experiments/phase19/checkpoints")),
         )
+
+
+@dataclass(frozen=True)
+class VideoRepresentationConfig:
+    """YAML configuration for Phase 20 video representation learning."""
+
+    seed: int = 2026
+    encoder: str = "temporal_transformer_video"
+    num_frames: int = 8
+    image_size: tuple[int, int] = (32, 32)
+    channels: tuple[int, ...] = (16, 32)
+    feature_dim: int = 64
+    num_heads: int = 4
+    num_layers: int = 2
+    ssl_method: str = "simclr"
+    temperature: float = 0.5
+    batch_size: int = 8
+    epochs: int = 4
+    learning_rate: float = 1e-3
+    checkpoint_dir: str = "experiments/phase20/checkpoints"
+
+    @classmethod
+    def from_yaml(cls, path: str | Path = "configs/video_representation.yaml") -> "VideoRepresentationConfig":
+        p = Path(path)
+        if not p.is_file():
+            raise FileNotFoundError(f"Video representation config not found: '{p}'.")
+        raw = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+        return cls(
+            seed=int(raw.get("seed", 2026)),
+            encoder=str(raw.get("encoder", "temporal_transformer_video")),
+            num_frames=int(raw.get("num_frames", 8)),
+            image_size=tuple(raw.get("image_size", [32, 32])),
+            channels=tuple(raw.get("channels", [16, 32])),
+            feature_dim=int(raw.get("feature_dim", 64)),
+            num_heads=int(raw.get("num_heads", 4)),
+            num_layers=int(raw.get("num_layers", 2)),
+            ssl_method=str(raw.get("ssl_method", "simclr")),
+            temperature=float(raw.get("temperature", 0.5)),
+            batch_size=int(raw.get("batch_size", 8)),
+            epochs=int(raw.get("epochs", 4)),
+            learning_rate=float(raw.get("learning_rate", 1e-3)),
+            checkpoint_dir=str(raw.get("checkpoint_dir", "experiments/phase20/checkpoints")),
+        )

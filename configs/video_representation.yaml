@@ -1,0 +1,14 @@
+seed: 2026
+encoder: temporal_transformer_video
+num_frames: 8
+image_size: [32, 32]
+channels: [16, 32]
+feature_dim: 64
+num_heads: 4
+num_layers: 2
+ssl_method: simclr
+temperature: 0.5
+batch_size: 8
+epochs: 4
+learning_rate: 0.001
+checkpoint_dir: experiments/phase20/checkpoints

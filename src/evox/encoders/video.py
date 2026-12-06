@@ -65,3 +65,74 @@ class VideoEncoder(nn.Module, BaseVideoEncoder):
 
     def forward(self, inputs: torch.Tensor, frame_mask: torch.Tensor) -> torch.Tensor:
         return self.encode(inputs, frame_mask)
+
+
+class TemporalTransformerVideoEncoder(nn.Module, BaseVideoEncoder):
+    """Spatial frame encoder + Temporal Transformer with positional embeddings and masking."""
+
+    def __init__(
+        self,
+        frame_encoder: nn.Module,
+        feature_dim: int = 128,
+        max_frames: int = 16,
+        num_heads: int = 4,
+        num_layers: int = 2,
+        dropout: float = 0.1,
+    ) -> None:
+        nn.Module.__init__(self)
+        BaseVideoEncoder.__init__(self, feature_dim)
+        self.frame_encoder = frame_encoder
+        emb_dim = frame_encoder.embedding_dim
+        self.pos_embedding = nn.Embedding(max_frames, emb_dim)
+        layer = nn.TransformerEncoderLayer(
+            d_model=emb_dim,
+            nhead=num_heads,
+            dim_feedforward=emb_dim * 2,
+            dropout=dropout,
+            batch_first=True,
+            norm_first=True,
+            activation="gelu",
+        )
+        self.temporal_transformer = nn.TransformerEncoder(
+            layer, num_layers=num_layers, norm=nn.LayerNorm(emb_dim), enable_nested_tensor=False
+        )
+        self.head = nn.Linear(emb_dim, feature_dim)
+
+    def encode(self, inputs: torch.Tensor, frame_mask: torch.Tensor) -> torch.Tensor:
+        b, f, c, h, w = inputs.shape
+        counts = frame_mask.sum(dim=1)
+        if not counts.gt(0).all():
+            raise ValueError("Every video example must contain at least one valid frame.")
+
+        flat_mask = frame_mask.reshape(-1)
+        valid_frames = inputs.reshape(b * f, c, h, w)[flat_mask]
+        encoded = self.frame_encoder(valid_frames)
+        scattered = encoded.new_zeros((b * f, encoded.shape[-1]))
+        scattered[flat_mask] = encoded
+        seq = scattered.view(b, f, -1)
+
+        pos = torch.arange(f, device=inputs.device).unsqueeze(0)
+        seq = seq + self.pos_embedding(pos)
+        seq = self.temporal_transformer(seq, src_key_padding_mask=~frame_mask)
+        weights = frame_mask.unsqueeze(-1).to(seq.dtype)
+        pooled = (seq * weights).sum(dim=1) / counts.to(seq.dtype).unsqueeze(1)
+        return self.head(pooled)
+
+    forward = encode
+
+
+class AdvancedVideoAugmenter(nn.Module):
+    """Training-time spatial/temporal video clip augmentation."""
+
+    def __init__(self, flip_prob: float = 0.5, noise_std: float = 0.03) -> None:
+        super().__init__()
+        self.flip_prob = flip_prob
+        self.noise_std = noise_std
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if not self.training:
+            return x
+        out = x.clone()
+        if torch.rand(1).item() < self.flip_prob:
+            out = torch.flip(out, dims=[-1])
+        return (out + self.noise_std * torch.randn_like(out)).clamp(0.0, 1.0)
