@@ -171,3 +171,47 @@ def linear_probe_eval(
     with torch.no_grad():
         preds = probe(f_te).argmax(dim=-1).tolist()
     return compute_classification_metrics(y_te.tolist(), preds, average="macro")
+
+
+def byol_loss(online_pred: torch.Tensor, target_proj: torch.Tensor) -> torch.Tensor:
+    """BYOL cosine-similarity self-distillation loss (target is stop-gradient)."""
+    p = F.normalize(online_pred, p=2, dim=-1)
+    z = F.normalize(target_proj.detach(), p=2, dim=-1)
+    return 2.0 - 2.0 * (p * z).sum(dim=-1).mean()
+
+
+@dataclass(frozen=True)
+class ImageRepresentationConfig:
+    """YAML configuration for Phase 17 image representation learning."""
+
+    seed: int = 2026
+    encoder: str = "multiscale_resnet"
+    input_size: tuple[int, int] = (32, 32)
+    channels: tuple[int, ...] = (32, 64, 128)
+    feature_dim: int = 128
+    ssl_method: str = "simclr"
+    temperature: float = 0.5
+    batch_size: int = 64
+    epochs: int = 5
+    learning_rate: float = 1e-3
+    checkpoint_dir: str = "experiments/phase17/checkpoints"
+
+    @classmethod
+    def from_yaml(cls, path: str | Path = "configs/image_representation.yaml") -> "ImageRepresentationConfig":
+        p = Path(path)
+        if not p.is_file():
+            raise FileNotFoundError(f"Image representation config not found: '{p}'.")
+        raw = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+        return cls(
+            seed=int(raw.get("seed", 2026)),
+            encoder=str(raw.get("encoder", "multiscale_resnet")),
+            input_size=tuple(raw.get("input_size", [32, 32])),
+            channels=tuple(raw.get("channels", [32, 64, 128])),
+            feature_dim=int(raw.get("feature_dim", 128)),
+            ssl_method=str(raw.get("ssl_method", "simclr")),
+            temperature=float(raw.get("temperature", 0.5)),
+            batch_size=int(raw.get("batch_size", 64)),
+            epochs=int(raw.get("epochs", 5)),
+            learning_rate=float(raw.get("learning_rate", 1e-3)),
+            checkpoint_dir=str(raw.get("checkpoint_dir", "experiments/phase17/checkpoints")),
+        )

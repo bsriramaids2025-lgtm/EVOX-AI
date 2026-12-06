@@ -1,0 +1,11 @@
+seed: 2026
+encoder: multiscale_resnet
+input_size: [32, 32]
+channels: [32, 64, 128]
+feature_dim: 128
+ssl_method: simclr  # simclr | byol
+temperature: 0.5
+batch_size: 64
+epochs: 5
+learning_rate: 0.001
+checkpoint_dir: experiments/phase17/checkpoints

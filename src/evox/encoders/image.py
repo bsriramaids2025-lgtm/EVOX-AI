@@ -115,3 +115,85 @@ class ImageAugmenter(nn.Module):
         if self.flip_prob > 0.0 and torch.rand(1).item() < self.flip_prob:
             x = torch.flip(x, dims=[-1])
         return x
+
+
+class MultiScaleResNetImageEncoder(nn.Module, BaseImageEncoder):
+    """Multi-scale residual CNN encoder with BatchNorm2d and global average pooling."""
+
+    def __init__(
+        self,
+        input_channels: int = 3,
+        input_size: tuple[int, int] = (32, 32),
+        channels: Sequence[int] = (32, 64, 128),
+        feature_dim: int = 128,
+    ) -> None:
+        nn.Module.__init__(self)
+        BaseImageEncoder.__init__(self, feature_dim)
+        self.input_channels = input_channels
+        self.input_size = tuple(input_size)
+        self.channels = tuple(channels)
+
+        self.stem = nn.Sequential(
+            nn.Conv2d(input_channels, self.channels[0], kernel_size=3, stride=1, padding=1, bias=False),
+            nn.BatchNorm2d(self.channels[0]),
+            nn.GELU(),
+        )
+        self.stages = nn.ModuleList()
+        in_ch = self.channels[0]
+        for idx, out_ch in enumerate(self.channels):
+            stride = 1 if idx == 0 else 2
+            stage = nn.Sequential(
+                nn.Conv2d(in_ch, out_ch, kernel_size=3, stride=stride, padding=1, bias=False),
+                nn.BatchNorm2d(out_ch),
+                nn.GELU(),
+                _ResidualConv2dBlock(out_ch, use_batchnorm=True),
+            )
+            self.stages.append(stage)
+            in_ch = out_ch
+
+        self.pool = nn.AdaptiveAvgPool2d(1)
+        total_ms_dim = sum(self.channels)
+        self.head = nn.Linear(total_ms_dim, feature_dim)
+
+    def encode(self, inputs: torch.Tensor) -> torch.Tensor:
+        if not isinstance(inputs, torch.Tensor) or inputs.ndim != 4:
+            raise ValueError("Image input must have shape (B, C, H, W).")
+        x = self.stem(inputs)
+        scale_feats: list[torch.Tensor] = []
+        for stage in self.stages:
+            x = stage(x)
+            scale_feats.append(self.pool(x).flatten(1))
+        combined = torch.cat(scale_feats, dim=1)
+        return self.head(combined)
+
+    forward = encode
+
+
+class AdvancedImageAugmenter(nn.Module):
+    """Configurable training/eval image augmentation pipeline using torchvision.transforms.v2."""
+
+    def __init__(
+        self,
+        size: tuple[int, int] = (32, 32),
+        flip_prob: float = 0.5,
+        color_jitter: float = 0.2,
+        grayscale_prob: float = 0.1,
+        erase_prob: float = 0.1,
+    ) -> None:
+        super().__init__()
+        import torchvision.transforms.v2 as T
+
+        self.train_transform = T.Compose(
+            [
+                T.RandomResizedCrop(size, scale=(0.7, 1.0), antialias=True),
+                T.RandomHorizontalFlip(p=flip_prob),
+                T.ColorJitter(brightness=color_jitter, contrast=color_jitter, saturation=color_jitter),
+                T.RandomGrayscale(p=grayscale_prob),
+                T.GaussianBlur(kernel_size=3, sigma=(0.1, 1.0)),
+                T.RandomErasing(p=erase_prob, scale=(0.02, 0.15)),
+            ]
+        )
+        self.eval_transform = T.Resize(size, antialias=True)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.train_transform(x) if self.training else self.eval_transform(x)
