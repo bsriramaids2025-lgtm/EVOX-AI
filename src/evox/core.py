@@ -22,7 +22,13 @@ from evox.fusion import (
     TransformerMultimodalFusion,
 )
 from evox.utils.device import select_device
-from evox.vision import ImageClassificationPrediction, predict_cifar10, load_cifar10_checkpoint
+from evox.vision import (
+    ImageCalibration,
+    ImageClassificationPrediction,
+    load_cifar10_checkpoint,
+    load_image_calibration,
+    predict_cifar10,
+)
 
 
 @dataclass(frozen=True)
@@ -34,6 +40,7 @@ class EVOXPrediction:
     used_modalities: tuple[str, ...]
     latency_ms: float
     checkpoint_loaded: bool
+    is_ood: list[bool] = None  # type: ignore[assignment]
 
 
 class EVOX(nn.Module):
@@ -52,6 +59,7 @@ class EVOX(nn.Module):
         device: str = "cpu",
         checkpoint_loaded: bool = False,
         image_classifier: nn.Module | None = None,
+        image_calibration: ImageCalibration | None = None,
     ) -> None:
         super().__init__()
         self.modalities = tuple(modalities)
@@ -60,9 +68,12 @@ class EVOX(nn.Module):
         self.fusion_type = fusion_type
         self.target_device = select_device(device)
         self.checkpoint_loaded = checkpoint_loaded
+        self.temperature = 1.0
+        self.ood_threshold = 0.4
         # Keep the task-specific image head outside the generic multimodal
         # state_dict so legacy EVOX checkpoints retain their exact schema.
         object.__setattr__(self, "image_classifier", image_classifier)
+        object.__setattr__(self, "image_calibration", image_calibration)
 
         self.encoders = nn.ModuleDict()
         if "image" in self.modalities:
@@ -137,13 +148,22 @@ class EVOX(nn.Module):
         if image_ckpt and Path(image_ckpt).is_file():
             classifier, _ = load_cifar10_checkpoint(image_ckpt, device=model.target_device)
             object.__setattr__(model, "image_classifier", classifier)
+            calibration_path = raw.get("image_calibration_path")
+            if calibration_path and Path(calibration_path).is_file():
+                calibration = load_image_calibration(calibration_path, checkpoint_path=image_ckpt)
+                object.__setattr__(model, "image_calibration", calibration)
         return model
 
     def predict_image(self, image: torch.Tensor) -> ImageClassificationPrediction:
         """Classify one image with the trained CIFAR-10 head, if configured."""
         if self.image_classifier is None:
             raise RuntimeError("No trained CIFAR-10 checkpoint is loaded into EVOX.")
-        return predict_cifar10(self.image_classifier, image, device=self.target_device)
+        return predict_cifar10(
+            self.image_classifier,
+            image,
+            device=self.target_device,
+            calibration=self.image_calibration,
+        )
 
     @torch.no_grad()
     def predict(
@@ -193,13 +213,15 @@ class EVOX(nn.Module):
                 embs[mod] = self.encoders[mod](t_val)
 
         fused = self.fusion(embs, presence, self.modalities)
-        logits = self.head(fused)
+        logits = self.head(fused) / max(self.temperature, 1e-4)
         probs = torch.softmax(logits, dim=-1)
         confs, preds = probs.max(dim=-1)
+        conf_list = [float(c) for c in confs.cpu().tolist()]
         return EVOXPrediction(
             predictions=preds.cpu().tolist(),
-            confidences=[float(c) for c in confs.cpu().tolist()],
+            confidences=conf_list,
             used_modalities=tuple(present_mods),
             latency_ms=(time.perf_counter() - t0) * 1000.0,
             checkpoint_loaded=self.checkpoint_loaded,
+            is_ood=[c < self.ood_threshold for c in conf_list],
         )

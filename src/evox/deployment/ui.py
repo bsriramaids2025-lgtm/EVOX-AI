@@ -10,8 +10,8 @@ from evox.deployment.ui_helpers import (
     get_system_status,
     load_json_safe,
     predict_ag_news_text,
-    preprocess_image_file,
     predict_evox_image,
+    preprocess_image_file,
     run_evox_inference,
 )
 
@@ -76,10 +76,12 @@ def get_evox_model() -> EVOX:
 
 
 def _render_result(res) -> None:
+    ood_flag = bool(getattr(res, "is_ood", [False])[0])
+    ood_badge = '<span class="evox-badge" style="border-color:#f59e0b;color:#fbbf24;">OOD WARNING: Low Confidence</span>' if ood_flag else ""
     st.markdown(
         f"""
         <div class="evox-card">
-            <span class="evox-badge">INFERENCE COMPLETE</span>
+            <span class="evox-badge">INFERENCE COMPLETE</span> {ood_badge}
             <p style="margin-top:0.6rem;">
                 <b>Predicted Class:</b> {res.predictions[0]} &nbsp;|&nbsp;
                 <b>Confidence:</b> {res.confidences[0]:.3f} &nbsp;|&nbsp;
@@ -136,6 +138,8 @@ def main() -> None:
         st.caption("Trained CIFAR-10 classifier • RGB input resized to 32×32 and normalized with CIFAR-10 channel statistics.")
         if not status["image_checkpoint_available"]:
             st.warning("Trained CIFAR-10 checkpoint is missing. Run `python scripts/train_cifar10_vision.py`.")
+        if not status["image_calibration_available"]:
+            st.info("Temperature calibration and OOD warnings are unavailable until the Phase 27 calibration artifact is installed.")
         up = st.file_uploader("Upload Image", type=["png", "jpg", "jpeg", "webp", "bmp"], key="cifar10_image")
         if up is not None:
             image_bytes = up.getvalue()
@@ -146,10 +150,36 @@ def main() -> None:
             else:
                 try:
                     result = predict_evox_image(model, image_bytes)
-                    st.success(f"Predicted class: **{result.predicted_class}** · confidence **{result.confidence:.1%}**")
-                    c1, c2 = st.columns(2)
+                    if result.is_ood is True:
+                        st.warning(
+                            f"This image may be unfamiliar to the CIFAR-10 classifier "
+                            f"(calibrated confidence {result.calibrated_confidence:.1%}, "
+                            f"OOD threshold {result.ood_threshold:.1%}). Top class: **{result.predicted_class}**."
+                        )
+                    elif result.calibrated_confidence is not None:
+                        st.success(
+                            f"Predicted class: **{result.predicted_class}** · "
+                            f"calibrated confidence **{result.calibrated_confidence:.1%}**"
+                        )
+                    else:
+                        st.success(
+                            f"Predicted class: **{result.predicted_class}** · "
+                            f"original confidence **{result.confidence:.1%}**"
+                        )
+                    c1, c2, c3 = st.columns(3)
                     c1.metric("Inference latency", f"{result.latency_ms:.2f} ms")
-                    c2.metric("Top prediction", result.predicted_class)
+                    c2.metric("Original confidence", f"{result.confidence:.1%}")
+                    c3.metric(
+                        "Calibrated confidence",
+                        f"{result.calibrated_confidence:.1%}"
+                        if result.calibrated_confidence is not None
+                        else "Unavailable",
+                    )
+                    if result.temperature is not None:
+                        st.caption(
+                            f"Temperature T = {result.temperature:.4f} · "
+                            "OOD detection based on calibration-set ID coverage."
+                        )
                     st.subheader("Top 5 predictions")
                     st.dataframe(
                         [{"Rank": rank, "Class": item["class_name"], "Confidence": item["confidence"]}
@@ -158,7 +188,12 @@ def main() -> None:
                     )
                     st.session_state.setdefault("image_prediction_history", []).insert(0, {
                         "image": image_bytes, "filename": up.name, "class": result.predicted_class,
-                        "confidence": result.confidence, "latency_ms": result.latency_ms,
+                        "confidence": (
+                            result.calibrated_confidence
+                            if result.calibrated_confidence is not None
+                            else result.confidence
+                        ),
+                        "is_ood": result.is_ood, "latency_ms": result.latency_ms,
                     })
                     st.session_state.image_prediction_history = st.session_state.image_prediction_history[:10]
                 except (ValueError, RuntimeError) as exc:
@@ -169,9 +204,13 @@ def main() -> None:
             cols = st.columns(min(5, len(history)))
             for index, record in enumerate(history):
                 with cols[index % len(cols)]:
+                    ood_label = " · possible OOD" if record.get("is_ood") else ""
                     st.image(
                         record["image"],
-                        caption=f"{record['filename']} · {record['class']} ({record['confidence']:.0%})",
+                        caption=(
+                            f"{record['filename']} · {record['class']} "
+                            f"({record['confidence']:.0%}){ood_label}"
+                        ),
                         width="stretch",
                     )
 
