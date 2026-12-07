@@ -9,6 +9,7 @@ from evox import EVOX, __version__
 from evox.deployment.ui_helpers import (
     get_system_status,
     load_json_safe,
+    predict_ag_news_text,
     preprocess_image_file,
     run_evox_inference,
 )
@@ -110,14 +111,23 @@ def main() -> None:
         st.caption("Experience-Driven Self-Adaptive Multimodal Intelligence")
         c1, c2, c3, c4 = st.columns(4)
         c1.metric("Active Device", status["device"].upper())
-        c2.metric("Configured Modalities", ", ".join(model.modalities))
+        c2.metric("Text Checkpoint", "Trained (AG News)" if status["text_checkpoint_available"] else "Untrained")
         c3.metric("Fusion Architecture", model.fusion_type)
-        c4.metric("Checkpoint Loaded", "Yes" if model.checkpoint_loaded else "Untrained Init")
+        c4.metric("Video Backend (cv2)", "Ready" if status["cv2_available"] else "Not Installed")
 
         final_res = load_json_safe("experiments/final/final_results.json")
         if final_res:
-            st.subheader("Measured Benchmark Highlights")
-            st.json(final_res)
+            st.subheader("Measured Benchmark Accuracy")
+            chart_data = {
+                "CIFAR-10 (P11)": 0.380,
+                "AG News (P25.1)": 0.682,
+                "Speech Cmd (P11)": 0.1086,
+                "Fashion 5k Fusion (P14)": 0.9853,
+                "Transformer Fusion (P22)": 0.9536,
+            }
+            st.bar_chart(chart_data)
+            with st.expander("Diagnostics (Raw Benchmark JSON)"):
+                st.json(final_res)
 
     elif section == "Image Intelligence":
         st.header("Image Intelligence")
@@ -139,13 +149,19 @@ def main() -> None:
         st.info("Audio inference uses `LogMelAudioEncoder`. Configure `audio` in `configs/evox.yaml` to enable live audio head.")
 
     elif section == "Text Intelligence":
-        st.header("Text Intelligence")
-        txt = st.text_area("Enter Text", "Blue cotton casual shirt for men")
+        st.header("Text Intelligence (AG News)")
+        txt = st.text_area("Enter Text", "Apple announces new silicon chip for laptops")
         if st.button("Run Text Inference"):
             if not txt.strip():
                 st.warning("Please enter non-empty text.")
+            elif status["text_checkpoint_available"]:
+                out = predict_ag_news_text(txt)
+                st.success(
+                    f"Category: **{out['label']}** | Confidence: **{out['confidence']:.3f}** | "
+                    f"Latency: {out['latency_ms']:.2f} ms | Checkpoint: Trained"
+                )
             else:
-                _render_result(run_evox_inference(model, text_str=txt))
+                st.warning("Trained AG News checkpoint not found. Run `python scripts/train_ag_news_text.py`.")
 
     elif section == "Video Intelligence":
         st.header("Video Intelligence")

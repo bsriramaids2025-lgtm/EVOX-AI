@@ -67,4 +67,57 @@ def get_system_status() -> dict[str, Any]:
         "device_name": info["device_name"],
         "cuda_available": info["cuda_available"],
         "cv2_available": cv2_ok,
+        "text_checkpoint_available": Path("experiments/phase25_1/ag_news_text.pt").is_file(),
+    }
+
+
+def predict_ag_news_text(
+    text: str,
+    ckpt_path: str | Path = "experiments/phase25_1/ag_news_text.pt",
+    vocab_path: str | Path = "experiments/phase25_1/ag_news_vocab.json",
+) -> dict[str, Any]:
+    """Run real AG News text classification using the trained Phase 25.1 checkpoint."""
+    import time
+    from torch import nn
+    from evox.encoders.text import AdvancedTextEncoder, AdvancedVocabTokenizer
+
+    if not text or not text.strip():
+        raise ValueError("Text input must be non-empty.")
+
+    ckpt_file = Path(ckpt_path)
+    vocab_file = Path(vocab_path)
+    if not ckpt_file.is_file() or not vocab_file.is_file():
+        raise FileNotFoundError("Trained AG News checkpoint or vocabulary not found.")
+
+    t0 = time.perf_counter()
+    tok = AdvancedVocabTokenizer.load_vocab(str(vocab_file))
+    state = torch.load(ckpt_file, map_location="cpu", weights_only=True)
+    enc = AdvancedTextEncoder(
+        vocab_size=int(state["vocab_size"]),
+        embedding_dim=64,
+        feature_dim=64,
+        max_length=64,
+        num_heads=4,
+        num_layers=2,
+        feedforward_dim=128,
+        pooling="mean",
+    )
+    head = nn.Linear(64, 4)
+    enc.load_state_dict(state["encoder"])
+    head.load_state_dict(state["head"])
+    enc.eval()
+    head.eval()
+
+    ids, mask = tok.encode_batch([text], max_length=64)
+    with torch.no_grad():
+        probs = torch.softmax(head(enc(ids, mask)), dim=-1)[0]
+        conf, pred_idx = probs.max(dim=-1)
+
+    labels = state.get("labels", ["World", "Sports", "Business", "Sci/Tech"])
+    return {
+        "label": str(labels[int(pred_idx.item())]),
+        "class_id": int(pred_idx.item()),
+        "confidence": float(conf.item()),
+        "latency_ms": (time.perf_counter() - t0) * 1000.0,
+        "checkpoint_loaded": True,
     }
