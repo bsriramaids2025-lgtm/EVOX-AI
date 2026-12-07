@@ -219,6 +219,15 @@ falls back to CPU when CUDA is unavailable. See
 for preprocessing, checkpoint integration, benchmark context, and the next
 phase prompt.
 
+## Production Cloud Deployment (Phase 35)
+
+The FastAPI service provides health/readiness checks and bounded inference
+routes; Streamlit can call the API for hosted image predictions. Production
+settings, Docker Compose, and Google Cloud Run service manifests are documented
+in [PHASE35_PRODUCTION_CLOUD_DEPLOYMENT.md](docs/PHASE35_PRODUCTION_CLOUD_DEPLOYMENT.md).
+No remote deployment is claimed. The Phase 34 CIFAR-10 benchmark remains
+incomplete, with no metrics claimed.
+
 ## Real Dataset Experiments (Phase 10)
 
 The acquisition workflow downloads and validates the official CIFAR-10,

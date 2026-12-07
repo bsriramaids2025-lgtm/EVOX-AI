@@ -1,10 +1,12 @@
-# EVOX-AI — Complete Project Report (Phases 01–26)
+# EVOX-AI — Complete Project Report (Phases 01–35)
 
 ## Current Progress
 - **Phase 25:** Streamlit frontend and application experience complete.
 - **Phase 25.1:** Complete application audit and trained AG News inference complete.
 - **Phase 26:** Real CIFAR-10 vision training, core checkpoint integration, image upload UI, tests, and benchmark complete. The best model (epoch 8) scored `0.7934` top-1 and `0.9912` top-5 accuracy on the full official 10,000-image test set. CPU training took `771.95` seconds; CUDA was unavailable.
-- **Next:** Phase 27 confidence calibration and out-of-distribution evaluation; prompt and roadmap are in [PHASE26_REAL_IMAGE_INTELLIGENCE.md](PHASE26_REAL_IMAGE_INTELLIGENCE.md).
+- **Phase 34:** Continual-learning implementation is present; the CIFAR-10 benchmark is **incomplete**. No Phase 34 benchmark metrics are claimed; its download was not retried in Phase 35.
+- **Phase 35:** Production API settings, health/readiness, Docker configurations, and Cloud Run manifests are prepared. Full suite: `189 passed, 2 skipped`. Local API/UI health and image inference verified. Docker build and remote deployment were not run/verified.
+- **Roadmap:** See [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md) for incomplete evidence and next phases.
 
 ## A. Project Overview
 - **Project:** EVOX-AI — Experience-Driven Self-Adaptive Multimodal Intelligence.
@@ -38,3 +40,6 @@ python -m pytest -v
 ## E. Limitations
 - Real UCF101 video training/evaluation remains `not_executed` on local CPU because `opencv-python` (`cv2`) is not installed in `.venv`.
 - No genuine paired audio–text or video–text dataset is included in the repository.
+- Phase 34 CIFAR-10 benchmark was not completed; no metrics are claimed.
+- Phase 35 Docker image builds were not run because Docker CLI was unavailable, and no cloud deployment was performed or verified.
+- Cloud free-tier usage can exceed included quotas and incur charges; persistent model storage and secret configuration remain deployment requirements.

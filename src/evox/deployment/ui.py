@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import os
+import requests
+from types import SimpleNamespace
+
 import streamlit as st
 import torch
 
@@ -11,7 +15,6 @@ from evox.deployment.ui_helpers import (
     load_json_safe,
     predict_ag_news_text,
     predict_speech_commands_audio,
-    predict_evox_image,
     preprocess_image_file,
     run_evox_inference,
 )
@@ -76,6 +79,39 @@ def get_evox_model() -> EVOX:
     return EVOX.from_config("configs/evox.yaml")
 
 
+def _predict_image(image_bytes: bytes):
+    """Use the configured API in hosted deployments, with local inference fallback."""
+    base_url = os.getenv("EVOX_API_BASE_URL", "").strip().rstrip("/")
+    if not base_url:
+        from evox.deployment.production import load_image_model
+        from evox.vision import preprocess_image
+
+        image_model = load_image_model(
+            os.getenv("EVOX_IMAGE_CHECKPOINT", "src/evox/assets/cifar10_classifier.pt"),
+            os.getenv("EVOX_IMAGE_CALIBRATION", "src/evox/assets/cifar10_calibration_phase27.json"),
+            os.getenv("EVOX_CONFIG_PATH", "configs/evox.yaml"),
+        )
+        return image_model.predict_image(preprocess_image(image_bytes))
+    headers = {}
+    token = os.getenv("EVOX_API_TOKEN", "").strip()
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    try:
+        response = requests.post(
+            f"{base_url}/predict/image", files={"file": ("upload.png", image_bytes, "image/png")},
+            headers=headers, timeout=60,
+        )
+        response.raise_for_status()
+        data = response.json()
+    except requests.RequestException as exc:
+        raise RuntimeError("Image inference service is unavailable.") from exc
+    return SimpleNamespace(
+        predicted_class=data["predicted_class"], class_id=data["class_id"], confidence=data["confidence"],
+        calibrated_confidence=data.get("calibrated_confidence"), is_ood=data.get("is_ood"),
+        ood_threshold=None, temperature=None, top5=data["top5"], latency_ms=data["latency_ms"],
+    )
+
+
 def _render_result(res) -> None:
     ood_flag = bool(getattr(res, "is_ood", [False])[0])
     ood_badge = '<span class="evox-badge" style="border-color:#f59e0b;color:#fbbf24;">OOD WARNING: Low Confidence</span>' if ood_flag else ""
@@ -107,6 +143,14 @@ def main() -> None:
         st.divider()
         status = get_system_status()
         st.caption(f"Compute: `{status['device'].upper()}` | OpenCV: `{'Ready' if status['cv2_available'] else 'Missing'}`")
+
+    hosted_api = os.getenv("EVOX_API_BASE_URL", "").strip().rstrip("/")
+    if hosted_api:
+        try:
+            api_status = requests.get(f"{hosted_api}/health/ready", timeout=5).json()
+            status["image_checkpoint_available"] = api_status.get("models", {}).get("image") == "available"
+        except (requests.RequestException, ValueError):
+            status["image_checkpoint_available"] = False
 
     model = get_evox_model()
 
@@ -150,7 +194,7 @@ def main() -> None:
                 st.warning("Please upload an image file first.")
             else:
                 try:
-                    result = predict_evox_image(model, image_bytes)
+                    result = _predict_image(image_bytes)
                     if result.is_ood is True:
                         st.warning(
                             f"This image may be unfamiliar to the CIFAR-10 classifier "

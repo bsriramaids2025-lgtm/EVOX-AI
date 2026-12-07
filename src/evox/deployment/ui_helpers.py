@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
+import os
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import torch
 from PIL import Image
+from torch import nn
 
 from evox import EVOX, EVOXPrediction
 from evox.utils.device import get_device_info
@@ -68,17 +71,69 @@ def get_system_status() -> dict[str, Any]:
         "device_name": info["device_name"],
         "cuda_available": info["cuda_available"],
         "cv2_available": cv2_ok,
-        "text_checkpoint_available": Path("experiments/phase25_1/ag_news_text.pt").is_file(),
-        "audio_checkpoint_available": Path("experiments/phase28/speech_commands_audio.pt").is_file(),
-        "image_checkpoint_available": Path("src/evox/assets/cifar10_classifier_phase27.pt").is_file()
-        or Path("src/evox/assets/cifar10_classifier.pt").is_file(),
-        "image_calibration_available": Path("src/evox/assets/cifar10_calibration_phase27.json").is_file(),
+        "text_checkpoint_available": Path(os.getenv("EVOX_TEXT_CHECKPOINT", "experiments/phase25_1/ag_news_text.pt")).is_file(),
+        "audio_checkpoint_available": Path(os.getenv("EVOX_AUDIO_CHECKPOINT", "experiments/phase28/speech_commands_audio.pt")).is_file(),
+        "image_checkpoint_available": Path(os.getenv("EVOX_IMAGE_CHECKPOINT", "src/evox/assets/cifar10_classifier.pt")).is_file(),
+        "image_calibration_available": Path(os.getenv("EVOX_IMAGE_CALIBRATION", "src/evox/assets/cifar10_calibration_phase27.json")).is_file(),
     }
 
 
 def predict_evox_image(model: EVOX, file_obj: Any) -> ImageClassificationPrediction:
     """Run the trained CIFAR-10 classifier attached to the EVOX core instance."""
     return model.predict_image(preprocess_image(file_obj))
+
+
+@lru_cache(maxsize=4)
+def _load_ag_news(ckpt_path: str, vocab_path: str):
+    from torch import nn
+    from evox.encoders.text import AdvancedTextEncoder, AdvancedVocabTokenizer
+
+    state = torch.load(ckpt_path, map_location="cpu", weights_only=True)
+    tokenizer = AdvancedVocabTokenizer.load_vocab(vocab_path)
+    encoder = AdvancedTextEncoder(
+        vocab_size=int(state["vocab_size"]), embedding_dim=64, feature_dim=64, max_length=64,
+        num_heads=4, num_layers=2, feedforward_dim=128, pooling="mean",
+    )
+    head = nn.Linear(64, 4)
+    encoder.load_state_dict(state["encoder"])
+    head.load_state_dict(state["head"])
+    encoder.eval()
+    head.eval()
+    return tokenizer, encoder, head, state.get("labels", ["World", "Sports", "Business", "Sci/Tech"])
+
+
+@lru_cache(maxsize=4)
+def _load_video_classifier(ckpt_path: str, num_frames: int):
+    from torch import nn
+    from evox.encoders.image import ImageEncoder
+    from evox.encoders.video import TemporalTransformerVideoEncoder
+
+    state = torch.load(ckpt_path, map_location="cpu", weights_only=True)
+    labels = list(state["labels"])
+    frame_encoder = ImageEncoder(input_size=(64, 64), channels=(16, 32), feature_dim=64, use_batchnorm=True)
+    encoder = TemporalTransformerVideoEncoder(frame_encoder, feature_dim=64, max_frames=num_frames)
+    head = nn.Linear(64, len(labels))
+    encoder.load_state_dict(state["encoder"])
+    head.load_state_dict(state["head"])
+    encoder.eval()
+    head.eval()
+    return encoder, head, labels
+
+
+@lru_cache(maxsize=4)
+def _load_audio_classifier(ckpt_path: str):
+    from torch import nn
+    from evox.encoders.audio import MultiScaleResNetAudioEncoder
+
+    state = torch.load(ckpt_path, map_location="cpu", weights_only=True)
+    labels = list(state["labels"])
+    encoder = MultiScaleResNetAudioEncoder(sample_rate=16000, n_mels=64, channels=(16, 32, 64), feature_dim=64)
+    head = nn.Linear(64, len(labels))
+    encoder.load_state_dict(state["encoder"])
+    head.load_state_dict(state["head"])
+    encoder.eval()
+    head.eval()
+    return encoder, head, labels
 
 
 def predict_ag_news_text(
@@ -88,8 +143,6 @@ def predict_ag_news_text(
 ) -> dict[str, Any]:
     """Run real AG News text classification using the trained Phase 25.1 checkpoint."""
     import time
-    from torch import nn
-    from evox.encoders.text import AdvancedTextEncoder, AdvancedVocabTokenizer
 
     if not text or not text.strip():
         raise ValueError("Text input must be non-empty.")
@@ -100,30 +153,12 @@ def predict_ag_news_text(
         raise FileNotFoundError("Trained AG News checkpoint or vocabulary not found.")
 
     t0 = time.perf_counter()
-    tok = AdvancedVocabTokenizer.load_vocab(str(vocab_file))
-    state = torch.load(ckpt_file, map_location="cpu", weights_only=True)
-    enc = AdvancedTextEncoder(
-        vocab_size=int(state["vocab_size"]),
-        embedding_dim=64,
-        feature_dim=64,
-        max_length=64,
-        num_heads=4,
-        num_layers=2,
-        feedforward_dim=128,
-        pooling="mean",
-    )
-    head = nn.Linear(64, 4)
-    enc.load_state_dict(state["encoder"])
-    head.load_state_dict(state["head"])
-    enc.eval()
-    head.eval()
-
+    tok, enc, head, labels = _load_ag_news(str(ckpt_file.resolve()), str(vocab_file.resolve()))
     ids, mask = tok.encode_batch([text], max_length=64)
     with torch.no_grad():
         probs = torch.softmax(head(enc(ids, mask)), dim=-1)[0]
         conf, pred_idx = probs.max(dim=-1)
 
-    labels = state.get("labels", ["World", "Sports", "Business", "Sci/Tech"])
     return {
         "label": str(labels[int(pred_idx.item())]),
         "class_id": int(pred_idx.item()),
@@ -142,10 +177,7 @@ def predict_ucf101_video(
 ) -> dict[str, Any]:
     """Run UCF101 video action recognition when OpenCV and a trained checkpoint exist."""
     import time
-    from torch import nn
     from evox.data.loaders.video import load_video_frames
-    from evox.encoders.image import ImageEncoder
-    from evox.encoders.video import TemporalTransformerVideoEncoder
 
     ckpt_file = Path(ckpt_path)
     if not ckpt_file.is_file():
@@ -157,15 +189,7 @@ def predict_ucf101_video(
     frames = nn.functional.interpolate(frames, size=(64, 64), mode="bilinear", align_corners=False)
     mask = torch.ones((1, frames.shape[0]), dtype=torch.bool)
 
-    state = torch.load(ckpt_file, map_location="cpu", weights_only=True)
-    labels = list(state["labels"])
-    frame_enc = ImageEncoder(input_size=(64, 64), channels=(16, 32), feature_dim=64, use_batchnorm=True)
-    vid_enc = TemporalTransformerVideoEncoder(frame_enc, feature_dim=64, max_frames=num_frames)
-    head = nn.Linear(64, len(labels))
-    vid_enc.load_state_dict(state["encoder"])
-    head.load_state_dict(state["head"])
-    vid_enc.eval()
-    head.eval()
+    vid_enc, head, labels = _load_video_classifier(str(ckpt_file.resolve()), num_frames)
 
     with torch.no_grad():
         probs = torch.softmax(head(vid_enc(frames.unsqueeze(0), mask)), dim=-1)[0]
@@ -190,9 +214,7 @@ def predict_speech_commands_audio(
 ) -> dict[str, Any]:
     """Run real Speech Commands audio classification using the Phase 28 checkpoint."""
     import time
-    from torch import nn
     from evox.data.loaders.audio import load_audio
-    from evox.encoders.audio import MultiScaleResNetAudioEncoder
 
     ckpt_file = Path(ckpt_path)
     if not ckpt_file.is_file():
@@ -209,66 +231,10 @@ def predict_speech_commands_audio(
     else:
         wav = wav[:, :16000]
 
-    state = torch.load(ckpt_file, map_location="cpu", weights_only=True)
-    labels = list(state["labels"])
-    enc = MultiScaleResNetAudioEncoder(sample_rate=16000, n_mels=64, channels=(16, 32, 64), feature_dim=64)
-    head = nn.Linear(64, len(labels))
-    enc.load_state_dict(state["encoder"])
-    head.load_state_dict(state["head"])
-    enc.eval()
-    head.eval()
+    enc, head, labels = _load_audio_classifier(str(ckpt_file.resolve()))
 
     with torch.no_grad():
         probs = torch.softmax(head(enc(wav.unsqueeze(0))), dim=-1)[0]
-        k = min(top_k, len(labels))
-        confs, idxs = torch.topk(probs, k=k)
-
-    top_preds = [{"label": labels[int(i)], "confidence": float(c)} for c, i in zip(confs.tolist(), idxs.tolist())]
-    return {
-        "label": top_preds[0]["label"],
-        "confidence": top_preds[0]["confidence"],
-        "top_k": top_preds,
-        "latency_ms": (time.perf_counter() - t0) * 1000.0,
-        "checkpoint_loaded": True,
-    }
-
-
-def predict_ucf101_video(
-    video_path: str | Path,
-    *,
-    ckpt_path: str | Path = "experiments/phase29/ucf101_video.pt",
-    num_frames: int = 8,
-    top_k: int = 5,
-) -> dict[str, Any]:
-    """Run UCF101 video action recognition when OpenCV and a trained checkpoint exist."""
-    import time
-    from torch import nn
-    from evox.data.loaders.video import load_video_frames
-    from evox.encoders.image import ImageEncoder
-    from evox.encoders.video import TemporalTransformerVideoEncoder
-
-    ckpt_file = Path(ckpt_path)
-    if not ckpt_file.is_file():
-        raise FileNotFoundError("Trained UCF101 video checkpoint not found.")
-
-    t0 = time.perf_counter()
-    clip = load_video_frames(video_path, num_frames=num_frames)
-    frames = clip.frames.float() / 255.0
-    frames = nn.functional.interpolate(frames, size=(64, 64), mode="bilinear", align_corners=False)
-    mask = torch.ones((1, frames.shape[0]), dtype=torch.bool)
-
-    state = torch.load(ckpt_file, map_location="cpu", weights_only=True)
-    labels = list(state["labels"])
-    frame_enc = ImageEncoder(input_size=(64, 64), channels=(16, 32), feature_dim=64, use_batchnorm=True)
-    vid_enc = TemporalTransformerVideoEncoder(frame_enc, feature_dim=64, max_frames=num_frames)
-    head = nn.Linear(64, len(labels))
-    vid_enc.load_state_dict(state["encoder"])
-    head.load_state_dict(state["head"])
-    vid_enc.eval()
-    head.eval()
-
-    with torch.no_grad():
-        probs = torch.softmax(head(vid_enc(frames.unsqueeze(0), mask)), dim=-1)[0]
         k = min(top_k, len(labels))
         confs, idxs = torch.topk(probs, k=k)
 

@@ -1,0 +1,6 @@
+# Install the project's CPU-compatible core plus web serving dependencies.
+-r requirements.txt
+fastapi==0.165.2
+uvicorn[standard]==0.55.0
+streamlit==1.68.0
+python-multipart==0.0.34

@@ -1,0 +1,39 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: evox-api
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "1"
+        run.googleapis.com/cpu-throttling: "true"
+    spec:
+      containerConcurrency: 4
+      timeoutSeconds: 120
+      containers:
+        - image: us-central1-docker.pkg.dev/PROJECT_ID/evox/evox-api:latest
+          ports:
+            - name: http1
+              containerPort: 8080
+          resources:
+            limits:
+              cpu: "1"
+              memory: 2Gi
+          env:
+            - name: EVOX_ENV
+              value: production
+            - name: EVOX_LOG_LEVEL
+              value: INFO
+            - name: EVOX_MAX_UPLOAD_BYTES
+              value: "10485760"
+            - name: EVOX_IMAGE_CHECKPOINT
+              value: /app/src/evox/assets/cifar10_classifier.pt
+            - name: EVOX_IMAGE_CALIBRATION
+              value: /app/src/evox/assets/cifar10_calibration_phase27.json
+            - name: EVOX_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: evox-api-token
+                  key: latest

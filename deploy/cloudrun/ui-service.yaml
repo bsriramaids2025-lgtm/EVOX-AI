@@ -1,0 +1,31 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: evox-ui
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "1"
+        run.googleapis.com/cpu-throttling: "true"
+    spec:
+      containerConcurrency: 10
+      timeoutSeconds: 120
+      containers:
+        - image: us-central1-docker.pkg.dev/PROJECT_ID/evox/evox-ui:latest
+          ports:
+            - name: http1
+              containerPort: 8501
+          resources:
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          env:
+            - name: EVOX_API_BASE_URL
+              value: https://SET_AFTER_API_DEPLOY
+            - name: EVOX_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: evox-api-token
+                  key: latest
