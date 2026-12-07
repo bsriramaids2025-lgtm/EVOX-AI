@@ -133,6 +133,55 @@ def predict_ag_news_text(
     }
 
 
+def predict_ucf101_video(
+    video_path: str | Path,
+    *,
+    ckpt_path: str | Path = "experiments/phase29/ucf101_video.pt",
+    num_frames: int = 8,
+    top_k: int = 5,
+) -> dict[str, Any]:
+    """Run UCF101 video action recognition when OpenCV and a trained checkpoint exist."""
+    import time
+    from torch import nn
+    from evox.data.loaders.video import load_video_frames
+    from evox.encoders.image import ImageEncoder
+    from evox.encoders.video import TemporalTransformerVideoEncoder
+
+    ckpt_file = Path(ckpt_path)
+    if not ckpt_file.is_file():
+        raise FileNotFoundError("Trained UCF101 video checkpoint not found.")
+
+    t0 = time.perf_counter()
+    clip = load_video_frames(video_path, num_frames=num_frames)
+    frames = clip.frames.float() / 255.0
+    frames = nn.functional.interpolate(frames, size=(64, 64), mode="bilinear", align_corners=False)
+    mask = torch.ones((1, frames.shape[0]), dtype=torch.bool)
+
+    state = torch.load(ckpt_file, map_location="cpu", weights_only=True)
+    labels = list(state["labels"])
+    frame_enc = ImageEncoder(input_size=(64, 64), channels=(16, 32), feature_dim=64, use_batchnorm=True)
+    vid_enc = TemporalTransformerVideoEncoder(frame_enc, feature_dim=64, max_frames=num_frames)
+    head = nn.Linear(64, len(labels))
+    vid_enc.load_state_dict(state["encoder"])
+    head.load_state_dict(state["head"])
+    vid_enc.eval()
+    head.eval()
+
+    with torch.no_grad():
+        probs = torch.softmax(head(vid_enc(frames.unsqueeze(0), mask)), dim=-1)[0]
+        k = min(top_k, len(labels))
+        confs, idxs = torch.topk(probs, k=k)
+
+    top_preds = [{"label": labels[int(i)], "confidence": float(c)} for c, i in zip(confs.tolist(), idxs.tolist())]
+    return {
+        "label": top_preds[0]["label"],
+        "confidence": top_preds[0]["confidence"],
+        "top_k": top_preds,
+        "latency_ms": (time.perf_counter() - t0) * 1000.0,
+        "checkpoint_loaded": True,
+    }
+
+
 def predict_speech_commands_audio(
     audio_path: str | Path,
     *,
@@ -171,6 +220,55 @@ def predict_speech_commands_audio(
 
     with torch.no_grad():
         probs = torch.softmax(head(enc(wav.unsqueeze(0))), dim=-1)[0]
+        k = min(top_k, len(labels))
+        confs, idxs = torch.topk(probs, k=k)
+
+    top_preds = [{"label": labels[int(i)], "confidence": float(c)} for c, i in zip(confs.tolist(), idxs.tolist())]
+    return {
+        "label": top_preds[0]["label"],
+        "confidence": top_preds[0]["confidence"],
+        "top_k": top_preds,
+        "latency_ms": (time.perf_counter() - t0) * 1000.0,
+        "checkpoint_loaded": True,
+    }
+
+
+def predict_ucf101_video(
+    video_path: str | Path,
+    *,
+    ckpt_path: str | Path = "experiments/phase29/ucf101_video.pt",
+    num_frames: int = 8,
+    top_k: int = 5,
+) -> dict[str, Any]:
+    """Run UCF101 video action recognition when OpenCV and a trained checkpoint exist."""
+    import time
+    from torch import nn
+    from evox.data.loaders.video import load_video_frames
+    from evox.encoders.image import ImageEncoder
+    from evox.encoders.video import TemporalTransformerVideoEncoder
+
+    ckpt_file = Path(ckpt_path)
+    if not ckpt_file.is_file():
+        raise FileNotFoundError("Trained UCF101 video checkpoint not found.")
+
+    t0 = time.perf_counter()
+    clip = load_video_frames(video_path, num_frames=num_frames)
+    frames = clip.frames.float() / 255.0
+    frames = nn.functional.interpolate(frames, size=(64, 64), mode="bilinear", align_corners=False)
+    mask = torch.ones((1, frames.shape[0]), dtype=torch.bool)
+
+    state = torch.load(ckpt_file, map_location="cpu", weights_only=True)
+    labels = list(state["labels"])
+    frame_enc = ImageEncoder(input_size=(64, 64), channels=(16, 32), feature_dim=64, use_batchnorm=True)
+    vid_enc = TemporalTransformerVideoEncoder(frame_enc, feature_dim=64, max_frames=num_frames)
+    head = nn.Linear(64, len(labels))
+    vid_enc.load_state_dict(state["encoder"])
+    head.load_state_dict(state["head"])
+    vid_enc.eval()
+    head.eval()
+
+    with torch.no_grad():
+        probs = torch.softmax(head(vid_enc(frames.unsqueeze(0), mask)), dim=-1)[0]
         k = min(top_k, len(labels))
         confs, idxs = torch.topk(probs, k=k)
 

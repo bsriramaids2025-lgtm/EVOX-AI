@@ -62,4 +62,28 @@ def create_app(engines: dict[str, Any] | None = None):
         finally:
             tmp_path.unlink(missing_ok=True)
 
+    @app.post("/predict/video")
+    async def predict_video(file: Any = None) -> dict[str, Any]:
+        from pathlib import Path
+        import tempfile
+        from fastapi import UploadFile
+        from evox.deployment.ui_helpers import predict_ucf101_video
+
+        if not isinstance(file, UploadFile):
+            raise HTTPException(status_code=400, detail="Upload a video file.")
+        data = await file.read()
+        if not data:
+            raise HTTPException(status_code=400, detail="Uploaded video file is empty.")
+        with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tmp:
+            tmp.write(data)
+            tmp_path = Path(tmp.name)
+        try:
+            return predict_ucf101_video(tmp_path)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        finally:
+            tmp_path.unlink(missing_ok=True)
+
     return app
