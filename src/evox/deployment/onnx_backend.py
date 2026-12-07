@@ -62,3 +62,4 @@ class ONNXInferenceSession:
     def predict(self, inputs: dict[str, np.ndarray]) -> np.ndarray:
         outputs = self.session.run(None, inputs)
         return outputs[0]
+
