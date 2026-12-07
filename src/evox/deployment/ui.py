@@ -11,6 +11,7 @@ from evox.deployment.ui_helpers import (
     load_json_safe,
     predict_ag_news_text,
     preprocess_image_file,
+    predict_evox_image,
     run_evox_inference,
 )
 
@@ -109,11 +110,12 @@ def main() -> None:
     if section == "Overview Dashboard":
         st.markdown('<div class="evox-title">EVOX-AI Command Center</div>', unsafe_allow_html=True)
         st.caption("Experience-Driven Self-Adaptive Multimodal Intelligence")
-        c1, c2, c3, c4 = st.columns(4)
+        c1, c2, c3, c4, c5 = st.columns(5)
         c1.metric("Active Device", status["device"].upper())
         c2.metric("Text Checkpoint", "Trained (AG News)" if status["text_checkpoint_available"] else "Untrained")
-        c3.metric("Fusion Architecture", model.fusion_type)
-        c4.metric("Video Backend (cv2)", "Ready" if status["cv2_available"] else "Not Installed")
+        c3.metric("Image Checkpoint", "Trained (CIFAR-10)" if status["image_checkpoint_available"] else "Untrained")
+        c4.metric("Fusion Architecture", model.fusion_type)
+        c5.metric("Video Backend (cv2)", "Ready" if status["cv2_available"] else "Not Installed")
 
         final_res = load_json_safe("experiments/final/final_results.json")
         if final_res:
@@ -131,15 +133,43 @@ def main() -> None:
 
     elif section == "Image Intelligence":
         st.header("Image Intelligence")
-        up = st.file_uploader("Upload Image", type=["png", "jpg", "jpeg"])
+        st.caption("Trained CIFAR-10 classifier • RGB input resized to 32×32 and normalized with CIFAR-10 channel statistics.")
+        if not status["image_checkpoint_available"]:
+            st.warning("Trained CIFAR-10 checkpoint is missing. Run `python scripts/train_cifar10_vision.py`.")
+        up = st.file_uploader("Upload Image", type=["png", "jpg", "jpeg", "webp", "bmp"], key="cifar10_image")
         if up is not None:
-            st.image(up, width=240)
-        if st.button("Run Image Inference"):
+            image_bytes = up.getvalue()
+            st.image(image_bytes, caption=up.name, width=300)
+        if st.button("Run Image Inference", disabled=not status["image_checkpoint_available"]):
             if up is None:
                 st.warning("Please upload an image file first.")
             else:
-                img_t = preprocess_image_file(up)
-                _render_result(run_evox_inference(model, image=img_t))
+                try:
+                    result = predict_evox_image(model, image_bytes)
+                    st.success(f"Predicted class: **{result.predicted_class}** · confidence **{result.confidence:.1%}**")
+                    c1, c2 = st.columns(2)
+                    c1.metric("Inference latency", f"{result.latency_ms:.2f} ms")
+                    c2.metric("Top prediction", result.predicted_class)
+                    st.subheader("Top 5 predictions")
+                    st.dataframe(
+                        [{"Rank": rank, "Class": item["class_name"], "Confidence": item["confidence"]}
+                         for rank, item in enumerate(result.top5, start=1)],
+                        hide_index=True, use_container_width=True,
+                    )
+                    st.session_state.setdefault("image_prediction_history", []).insert(0, {
+                        "image": image_bytes, "filename": up.name, "class": result.predicted_class,
+                        "confidence": result.confidence, "latency_ms": result.latency_ms,
+                    })
+                    st.session_state.image_prediction_history = st.session_state.image_prediction_history[:10]
+                except (ValueError, RuntimeError) as exc:
+                    st.error(str(exc))
+        history = st.session_state.get("image_prediction_history", [])
+        if history:
+            st.subheader("Recent prediction history")
+            cols = st.columns(min(5, len(history)))
+            for index, record in enumerate(history):
+                with cols[index % len(cols)]:
+                    st.image(record["image"], caption=f"{record['filename']} · {record['class']} ({record['confidence']:.0%})", use_container_width=True)
 
     elif section == "Audio Intelligence":
         st.header("Audio Intelligence")

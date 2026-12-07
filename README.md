@@ -205,6 +205,20 @@ provenance; the independent benchmark datasets are not paired and do not
 demonstrate cross-modal semantic understanding. See [TRAINING.md](docs/TRAINING.md)
 and the [example config](configs/training.yaml).
 
+## Trained Image Intelligence (Phase 26)
+
+Phase 26 adds CIFAR-10 training and a trained image-classification path to the
+EVOX core and Streamlit UI. The UI provides image upload and preview, predicted
+class, confidence, top-five results, inference latency, and session prediction
+history. Training uses the official train/validation/test boundaries, selects
+the checkpoint on validation data, and evaluates the official test set after
+selection. Run `python scripts/train_cifar10_vision.py --device auto --epochs 8`
+to train and produce the checkpoint and benchmark report. The device setting
+falls back to CPU when CUDA is unavailable. See
+[PHASE26_REAL_IMAGE_INTELLIGENCE.md](docs/PHASE26_REAL_IMAGE_INTELLIGENCE.md)
+for preprocessing, checkpoint integration, benchmark context, and the next
+phase prompt.
+
 ## Real Dataset Experiments (Phase 10)
 
 The acquisition workflow downloads and validates the official CIFAR-10,

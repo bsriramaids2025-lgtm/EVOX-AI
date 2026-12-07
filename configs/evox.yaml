@@ -9,3 +9,4 @@ image_size: [64, 64]
 vocab_size: 5000
 max_length: 32
 checkpoint_path: null
+image_checkpoint_path: src/evox/assets/cifar10_classifier.pt

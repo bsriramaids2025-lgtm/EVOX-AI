@@ -1,4 +1,10 @@
-# EVOX-AI — Complete Project Report (Phases 01–24)
+# EVOX-AI — Complete Project Report (Phases 01–26)
+
+## Current Progress
+- **Phase 25:** Streamlit frontend and application experience complete.
+- **Phase 25.1:** Complete application audit and trained AG News inference complete.
+- **Phase 26:** Real CIFAR-10 vision training, core checkpoint integration, image upload UI, tests, and benchmark complete. The best model (epoch 8) scored `0.7934` top-1 and `0.9912` top-5 accuracy on the full official 10,000-image test set. CPU training took `771.95` seconds; CUDA was unavailable.
+- **Next:** Phase 27 confidence calibration and out-of-distribution evaluation; prompt and roadmap are in [PHASE26_REAL_IMAGE_INTELLIGENCE.md](PHASE26_REAL_IMAGE_INTELLIGENCE.md).
 
 ## A. Project Overview
 - **Project:** EVOX-AI — Experience-Driven Self-Adaptive Multimodal Intelligence.
@@ -18,6 +24,7 @@
 - **Phase 21 (Cross-Modal Retrieval):** Image-to-Text Recall@10 `0.0662 -> 0.2119`; Text-to-Image Recall@10 `0.0596 -> 0.2980`.
 - **Phase 22 (Advanced Fusion):** `transformer_fusion` `0.9536` acc (`0.9324` F1).
 - **Phase 23 (CPU Optimization):** `ImageEncoder` FP32 `1.90 ms` (`122,017` bytes) vs. Dynamic INT8 `2.50 ms` (`109,141` bytes).
+- **Phase 26 (CIFAR-10 from-scratch vision model):** Full official train/validation/test split; `0.7934` top-1, `0.9912` top-5 accuracy, `0.7224 ms/image` batched CPU inference (batch size 100). Historical Phase 10/11 subset results are not like-for-like.
 
 ## D. Execution Guide
 ```powershell

@@ -12,6 +12,7 @@ from PIL import Image
 
 from evox import EVOX, EVOXPrediction
 from evox.utils.device import get_device_info
+from evox.vision import ImageClassificationPrediction, preprocess_image, predict_cifar10
 
 
 def load_json_safe(path: str | Path) -> dict[str, Any] | None:
@@ -68,7 +69,13 @@ def get_system_status() -> dict[str, Any]:
         "cuda_available": info["cuda_available"],
         "cv2_available": cv2_ok,
         "text_checkpoint_available": Path("experiments/phase25_1/ag_news_text.pt").is_file(),
+        "image_checkpoint_available": Path("src/evox/assets/cifar10_classifier.pt").is_file(),
     }
+
+
+def predict_evox_image(model: EVOX, file_obj: Any) -> ImageClassificationPrediction:
+    """Run the trained CIFAR-10 classifier attached to the EVOX core instance."""
+    return model.predict_image(preprocess_image(file_obj))
 
 
 def predict_ag_news_text(
