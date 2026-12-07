@@ -1,0 +1,7 @@
+{
+  "python": "3.11.15",
+  "os": "Windows-10-10.0.26300-SP0",
+  "torch": "2.11.0+cpu",
+  "cuda_available": false,
+  "venv": "C:\\Users\\Sriram\\Documents\\EVOX-AI\\.venv"
+}

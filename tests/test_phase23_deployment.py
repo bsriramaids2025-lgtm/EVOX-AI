@@ -37,3 +37,17 @@ def test_inference_engine_and_optimization() -> None:
     assert model_size_bytes(q_model) > 0
     bench = benchmark_inference(q_model, (torch.rand(2, 3, 32, 32),), warmup=1, iters=2)
     assert bench["latency_ms"] >= 0.0
+
+
+def test_fastapi_openapi_and_endpoints() -> None:
+    from fastapi.testclient import TestClient
+    from evox.deployment.api import create_app
+
+    client = TestClient(create_app())
+    openapi_resp = client.get("/openapi.json")
+    assert openapi_resp.status_code == 200
+    assert "/predict/text" in openapi_resp.json()["paths"]
+
+    assert client.get("/docs").status_code == 200
+    assert client.get("/health").json() == {"status": "ok"}
+    assert client.post("/predict/text", json={"texts": ["hello"]}).status_code == 404

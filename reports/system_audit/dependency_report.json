@@ -1,0 +1,16 @@
+{
+  "torch": true,
+  "torchvision": true,
+  "torchaudio": true,
+  "numpy": true,
+  "pandas": true,
+  "pyarrow": true,
+  "sklearn": true,
+  "PIL": true,
+  "yaml": true,
+  "pytest": true,
+  "fastapi": false,
+  "uvicorn": false,
+  "streamlit": false,
+  "cv2": false
+}

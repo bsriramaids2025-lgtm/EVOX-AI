@@ -1,7 +1,5 @@
 """Lightweight FastAPI REST API for EVOX-AI inference."""
 
-from __future__ import annotations
-
 from typing import Any
 
 
