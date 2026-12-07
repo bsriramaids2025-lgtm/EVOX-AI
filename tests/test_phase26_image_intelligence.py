@@ -1,4 +1,5 @@
 import io
+from pathlib import Path
 
 import pytest
 import torch
@@ -110,3 +111,22 @@ def test_streamlit_backend_uses_the_checkpoint_loaded_in_core(tmp_path, monkeypa
     assert prediction.checkpoint_loaded
     assert len(prediction.top5) == 5
     assert isinstance(get_system_status()["image_checkpoint_available"], bool)
+
+
+def test_streamlit_image_upload_prediction_and_history_flow():
+    streamlit_testing = pytest.importorskip("streamlit.testing.v1")
+    upload = io.BytesIO()
+    Image.new("RGB", (48, 36), (180, 90, 35)).save(upload, format="PNG")
+    ui_path = Path(__file__).resolve().parents[1] / "src/evox/deployment/ui.py"
+    app = streamlit_testing.AppTest.from_file(str(ui_path), default_timeout=30).run()
+    app.radio[0].set_value("Image Intelligence").run()
+    app.file_uploader[0].set_value(("sample.png", upload.getvalue(), "image/png")).run()
+    app.button[0].click().run()
+
+    assert not list(app.exception)
+    assert len(app.success) == 1
+    assert len(app.dataframe) == 1
+    history = app.session_state["image_prediction_history"]
+    assert len(history) == 1
+    assert history[0]["filename"] == "sample.png"
+    assert 0.0 <= history[0]["confidence"] <= 1.0

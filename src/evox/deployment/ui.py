@@ -154,7 +154,7 @@ def main() -> None:
                     st.dataframe(
                         [{"Rank": rank, "Class": item["class_name"], "Confidence": item["confidence"]}
                          for rank, item in enumerate(result.top5, start=1)],
-                        hide_index=True, use_container_width=True,
+                        hide_index=True, width="stretch",
                     )
                     st.session_state.setdefault("image_prediction_history", []).insert(0, {
                         "image": image_bytes, "filename": up.name, "class": result.predicted_class,
@@ -169,7 +169,11 @@ def main() -> None:
             cols = st.columns(min(5, len(history)))
             for index, record in enumerate(history):
                 with cols[index % len(cols)]:
-                    st.image(record["image"], caption=f"{record['filename']} · {record['class']} ({record['confidence']:.0%})", use_container_width=True)
+                    st.image(
+                        record["image"],
+                        caption=f"{record['filename']} · {record['class']} ({record['confidence']:.0%})",
+                        width="stretch",
+                    )
 
     elif section == "Audio Intelligence":
         st.header("Audio Intelligence")
