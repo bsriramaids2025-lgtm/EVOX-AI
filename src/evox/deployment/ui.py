@@ -1,50 +1,205 @@
-"""Lightweight Streamlit demonstration interface for EVOX-AI."""
+"""EVOX-AI Futuristic Multimodal AI Platform (Streamlit Application)."""
+
+from __future__ import annotations
+
+import streamlit as st
+import torch
+
+from evox import EVOX, __version__
+from evox.deployment.ui_helpers import (
+    get_system_status,
+    load_json_safe,
+    preprocess_image_file,
+    run_evox_inference,
+)
+
+FUTURISTIC_CSS = """
+<style>
+.stApp {
+    background: radial-gradient(circle at 15% 15%, #0d1630 0%, #060913 55%, #04060d 100%);
+    color: #e2e8f0;
+}
+[data-testid="stSidebar"] {
+    background: linear-gradient(180deg, #090e1f 0%, #050811 100%);
+    border-right: 1px solid rgba(0, 210, 255, 0.18);
+}
+.evox-card {
+    background: rgba(15, 23, 42, 0.65);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(0, 210, 255, 0.22);
+    border-radius: 14px;
+    padding: 1.15rem 1.35rem;
+    margin-bottom: 1rem;
+    box-shadow: 0 4px 24px rgba(0, 210, 255, 0.06);
+}
+.evox-title {
+    background: linear-gradient(90deg, #00d2ff 0%, #7c3aed 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    font-weight: 800;
+    font-size: 2.0rem;
+    letter-spacing: -0.02em;
+}
+.evox-badge {
+    display: inline-block;
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    background: rgba(0, 210, 255, 0.12);
+    border: 1px solid rgba(0, 210, 255, 0.35);
+    color: #38bdf8;
+}
+</style>
+"""
+
+NAV_SECTIONS = [
+    "Overview Dashboard",
+    "Image Intelligence",
+    "Audio Intelligence",
+    "Text Intelligence",
+    "Video Intelligence",
+    "Multimodal Intelligence",
+    "Cross-Modal Retrieval",
+    "Continual Learning",
+    "Model Laboratory",
+    "Analytics",
+    "Settings",
+]
+
+
+@st.cache_resource
+def get_evox_model() -> EVOX:
+    return EVOX.from_config("configs/evox.yaml")
+
+
+def _render_result(res) -> None:
+    st.markdown(
+        f"""
+        <div class="evox-card">
+            <span class="evox-badge">INFERENCE COMPLETE</span>
+            <p style="margin-top:0.6rem;">
+                <b>Predicted Class:</b> {res.predictions[0]} &nbsp;|&nbsp;
+                <b>Confidence:</b> {res.confidences[0]:.3f} &nbsp;|&nbsp;
+                <b>Modalities:</b> {', '.join(res.used_modalities)} &nbsp;|&nbsp;
+                <b>Latency:</b> {res.latency_ms:.2f} ms
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def main() -> None:
-    try:
-        import streamlit as st
-    except ImportError as exc:
-        raise ImportError(
-            "Streamlit is required for the demo UI. Install with `pip install streamlit`."
-        ) from exc
+    st.set_page_config(page_title="EVOX-AI Platform", layout="wide")
+    st.markdown(FUTURISTIC_CSS, unsafe_allow_html=True)
 
-    import numpy as np
-    import torch
-    from PIL import Image
+    with st.sidebar:
+        st.markdown('<div class="evox-title">EVOX-AI</div>', unsafe_allow_html=True)
+        st.caption(f"Multimodal Intelligence Platform • v{__version__}")
+        st.divider()
+        section = st.radio("Navigation", NAV_SECTIONS, label_visibility="collapsed")
+        st.divider()
+        status = get_system_status()
+        st.caption(f"Compute: `{status['device'].upper()}` | OpenCV: `{'Ready' if status['cv2_available'] else 'Missing'}`")
 
-    from evox import EVOX
+    model = get_evox_model()
 
-    st.title("EVOX-AI Multimodal Inference Demo")
-    modality = st.selectbox("Select Modality", ["image", "text", "multimodal (image + text)"])
-    text_input = st.text_area("Enter Text Input", "Blue cotton shirt")
-    uploaded_img = st.file_uploader("Upload Image", type=["png", "jpg", "jpeg"])
+    if section == "Overview Dashboard":
+        st.markdown('<div class="evox-title">EVOX-AI Command Center</div>', unsafe_allow_html=True)
+        st.caption("Experience-Driven Self-Adaptive Multimodal Intelligence")
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Active Device", status["device"].upper())
+        c2.metric("Configured Modalities", ", ".join(model.modalities))
+        c3.metric("Fusion Architecture", model.fusion_type)
+        c4.metric("Checkpoint Loaded", "Yes" if model.checkpoint_loaded else "Untrained Init")
 
-    if st.button("Run Inference"):
-        model = EVOX.from_config("configs/evox.yaml")
-        img_tensor = None
-        tok_tensor = None
-        mask_tensor = None
+        final_res = load_json_safe("experiments/final/final_results.json")
+        if final_res:
+            st.subheader("Measured Benchmark Highlights")
+            st.json(final_res)
 
-        if modality in ("image", "multimodal (image + text)"):
-            if uploaded_img is not None:
-                pil_img = Image.open(uploaded_img).convert("RGB").resize((64, 64))
-                arr = np.asarray(pil_img, dtype=np.float32) / 255.0
-                img_tensor = torch.from_numpy(arr).permute(2, 0, 1).unsqueeze(0)
+    elif section == "Image Intelligence":
+        st.header("Image Intelligence")
+        up = st.file_uploader("Upload Image", type=["png", "jpg", "jpeg"])
+        if up is not None:
+            st.image(up, width=240)
+        if st.button("Run Image Inference"):
+            if up is None:
+                st.warning("Please upload an image file first.")
             else:
-                img_tensor = torch.rand(1, 3, 64, 64)
+                img_t = preprocess_image_file(up)
+                _render_result(run_evox_inference(model, image=img_t))
 
-        if modality in ("text", "multimodal (image + text)") and text_input.strip():
-            ids = [abs(hash(w)) % 4999 + 1 for w in text_input.lower().split()[:32]]
-            pad_len = 32 - len(ids)
-            tok_tensor = torch.tensor([ids + [0] * pad_len], dtype=torch.long)
-            mask_tensor = torch.tensor([[True] * len(ids) + [False] * pad_len], dtype=torch.bool)
+    elif section == "Audio Intelligence":
+        st.header("Audio Intelligence")
+        up = st.file_uploader("Upload Audio (WAV)", type=["wav"])
+        if up is not None:
+            st.audio(up)
+        st.info("Audio inference uses `LogMelAudioEncoder`. Configure `audio` in `configs/evox.yaml` to enable live audio head.")
 
-        result = model.predict(image=img_tensor, text=tok_tensor, text_mask=mask_tensor)
-        st.success(
-            f"Prediction: {result.predictions[0]} | Confidence: {result.confidences[0]:.3f} | "
-            f"Modalities: {result.used_modalities} | Latency: {result.latency_ms:.2f} ms"
-        )
+    elif section == "Text Intelligence":
+        st.header("Text Intelligence")
+        txt = st.text_area("Enter Text", "Blue cotton casual shirt for men")
+        if st.button("Run Text Inference"):
+            if not txt.strip():
+                st.warning("Please enter non-empty text.")
+            else:
+                _render_result(run_evox_inference(model, text_str=txt))
+
+    elif section == "Video Intelligence":
+        st.header("Video Intelligence")
+        up = st.file_uploader("Upload Video", type=["mp4", "avi"])
+        if up is not None:
+            st.video(up)
+        if not status["cv2_available"]:
+            st.warning("Real video frame decoding is unavailable because `opencv-python` (`cv2`) is not installed in `.venv`.")
+
+    elif section == "Multimodal Intelligence":
+        st.header("Multimodal Intelligence Workspace")
+        col1, col2 = st.columns(2)
+        with col1:
+            up_img = st.file_uploader("Image Input (optional)", type=["png", "jpg", "jpeg"], key="mm_img")
+        with col2:
+            mm_txt = st.text_area("Text Input (optional)", "Classic leather wristwatch", key="mm_txt")
+        if st.button("Run Multimodal Fusion"):
+            img_t = preprocess_image_file(up_img) if up_img is not None else None
+            if img_t is None and not mm_txt.strip():
+                st.warning("Provide at least one modality (image or text).")
+            else:
+                _render_result(run_evox_inference(model, image=img_t, text_str=mm_txt))
+
+    elif section == "Cross-Modal Retrieval":
+        st.header("Cross-Modal Retrieval")
+        p21 = load_json_safe("experiments/phase21/comparison.json")
+        if p21:
+            st.subheader("Phase 21 Measured Image-Text Retrieval")
+            st.json(p21)
+        st.info("Audio-text and video-text retrieval are unavailable (no genuine paired datasets in repository).")
+
+    elif section == "Continual Learning":
+        st.header("Continual Learning & Forgetting Prevention")
+        p15 = load_json_safe("experiments/phase15/comparison.json")
+        if p15:
+            st.json(p15)
+
+    elif section == "Model Laboratory":
+        st.header("Model Laboratory")
+        st.write("**Configured Encoders:**", list(model.encoders.keys()))
+        st.write("**Fusion Module:**", type(model.fusion).__name__)
+        st.write("**Total Parameters:**", sum(p.numel() for p in model.parameters()))
+
+    elif section == "Analytics":
+        st.header("Experiment Analytics")
+        p22 = load_json_safe("experiments/phase22/comparison.json")
+        if p22:
+            st.subheader("Phase 22 Fusion Comparison")
+            st.json(p22)
+
+    elif section == "Settings":
+        st.header("System Settings")
+        st.json(status)
+        st.write("**EVOX Version:**", __version__)
 
 
 if __name__ == "__main__":
