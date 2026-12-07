@@ -10,6 +10,7 @@ from evox.deployment.ui_helpers import (
     get_system_status,
     load_json_safe,
     predict_ag_news_text,
+    predict_speech_commands_audio,
     predict_evox_image,
     preprocess_image_file,
     run_evox_inference,
@@ -215,11 +216,31 @@ def main() -> None:
                     )
 
     elif section == "Audio Intelligence":
-        st.header("Audio Intelligence")
+        st.header("Audio Intelligence (Speech Commands)")
         up = st.file_uploader("Upload Audio (WAV)", type=["wav"])
         if up is not None:
             st.audio(up)
-        st.info("Audio inference uses `LogMelAudioEncoder`. Configure `audio` in `configs/evox.yaml` to enable live audio head.")
+        if st.button("Run Audio Inference"):
+            if up is None:
+                st.warning("Please upload a WAV file first.")
+            elif status["audio_checkpoint_available"]:
+                import tempfile
+                from pathlib import Path
+
+                with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
+                    tmp.write(up.getvalue())
+                    tmp_path = Path(tmp.name)
+                try:
+                    out = predict_speech_commands_audio(tmp_path)
+                    st.success(
+                        f"Predicted Command: **{out['label']}** | Confidence: **{out['confidence']:.3f}** | "
+                        f"Latency: {out['latency_ms']:.2f} ms"
+                    )
+                    st.json(out["top_k"])
+                finally:
+                    tmp_path.unlink(missing_ok=True)
+            else:
+                st.warning("Trained Speech Commands checkpoint not found. Run `python scripts/train_speech_commands_audio.py`.")
 
     elif section == "Text Intelligence":
         st.header("Text Intelligence (AG News)")

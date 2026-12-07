@@ -69,7 +69,10 @@ def get_system_status() -> dict[str, Any]:
         "cuda_available": info["cuda_available"],
         "cv2_available": cv2_ok,
         "text_checkpoint_available": Path("experiments/phase25_1/ag_news_text.pt").is_file(),
-        "image_checkpoint_available": Path("src/evox/assets/cifar10_classifier.pt").is_file(),
+        "audio_checkpoint_available": Path("experiments/phase28/speech_commands_audio.pt").is_file(),
+        "image_checkpoint_available": Path("src/evox/assets/cifar10_classifier_phase27.pt").is_file()
+        or Path("src/evox/assets/cifar10_classifier.pt").is_file(),
+        "image_calibration_available": Path("src/evox/assets/cifar10_calibration_phase27.json").is_file(),
     }
 
 
@@ -125,6 +128,57 @@ def predict_ag_news_text(
         "label": str(labels[int(pred_idx.item())]),
         "class_id": int(pred_idx.item()),
         "confidence": float(conf.item()),
+        "latency_ms": (time.perf_counter() - t0) * 1000.0,
+        "checkpoint_loaded": True,
+    }
+
+
+def predict_speech_commands_audio(
+    audio_path: str | Path,
+    *,
+    ckpt_path: str | Path = "experiments/phase28/speech_commands_audio.pt",
+    top_k: int = 3,
+) -> dict[str, Any]:
+    """Run real Speech Commands audio classification using the Phase 28 checkpoint."""
+    import time
+    from torch import nn
+    from evox.data.loaders.audio import load_audio
+    from evox.encoders.audio import MultiScaleResNetAudioEncoder
+
+    ckpt_file = Path(ckpt_path)
+    if not ckpt_file.is_file():
+        raise FileNotFoundError("Trained Speech Commands checkpoint not found.")
+
+    t0 = time.perf_counter()
+    wav, _ = load_audio(audio_path, target_sample_rate=16000)
+    if wav.abs().max().item() < 1e-6:
+        raise ValueError("Audio input is silent (zero energy).")
+    if wav.shape[0] > 1:
+        wav = wav.mean(dim=0, keepdim=True)
+    if wav.shape[1] < 16000:
+        wav = nn.functional.pad(wav, (0, 16000 - wav.shape[1]))
+    else:
+        wav = wav[:, :16000]
+
+    state = torch.load(ckpt_file, map_location="cpu", weights_only=True)
+    labels = list(state["labels"])
+    enc = MultiScaleResNetAudioEncoder(sample_rate=16000, n_mels=64, channels=(16, 32, 64), feature_dim=64)
+    head = nn.Linear(64, len(labels))
+    enc.load_state_dict(state["encoder"])
+    head.load_state_dict(state["head"])
+    enc.eval()
+    head.eval()
+
+    with torch.no_grad():
+        probs = torch.softmax(head(enc(wav.unsqueeze(0))), dim=-1)[0]
+        k = min(top_k, len(labels))
+        confs, idxs = torch.topk(probs, k=k)
+
+    top_preds = [{"label": labels[int(i)], "confidence": float(c)} for c, i in zip(confs.tolist(), idxs.tolist())]
+    return {
+        "label": top_preds[0]["label"],
+        "confidence": top_preds[0]["confidence"],
+        "top_k": top_preds,
         "latency_ms": (time.perf_counter() - t0) * 1000.0,
         "checkpoint_loaded": True,
     }
