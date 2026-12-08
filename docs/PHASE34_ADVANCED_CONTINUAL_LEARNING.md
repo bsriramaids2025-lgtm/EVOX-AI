@@ -16,3 +16,7 @@
 
 ## 3. Limitations
 - The quick-benchmark settings are 500 train / 100 test samples per task and 2 epochs on CPU; these are configuration values, not completed benchmark results.
+
+## Phase 38 completion record
+- The prior benchmark status above is historical for Phase 34. Phase 38 completed a corrected offline CIFAR-10 comparison of all six methods; see [Phase 38 benchmark report](PHASE38_CONTINUAL_LEARNING_BENCHMARK.md) for the actual measurements, splits, checksums, and limitations.
+- The Phase 38 runner does not use `download=True`; it verifies locally available official pickle batches and fails closed if they are missing or invalid.

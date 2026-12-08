@@ -26,6 +26,17 @@ def test_class_balanced_replay_buffer() -> None:
         buf.add(torch.zeros(3, 4, 4), label=0, split="test")
 
 
+@pytest.mark.parametrize("capacity,labels", [(0, 8), (1, 8), (3, 8), (5, 3)])
+def test_class_balanced_replay_never_exceeds_global_capacity(capacity: int, labels: int) -> None:
+    buf = ClassBalancedReplayBuffer(capacity=capacity, seed=7)
+    for label in range(labels):
+        for sample in range(4):
+            buf.add((label, sample), label)
+            assert len(buf) <= capacity
+    assert len(buf) <= capacity
+    assert len(buf.class_counts()) <= capacity
+
+
 def test_online_ewc_penalty_and_ema_update() -> None:
     torch.manual_seed(0)
     model = nn.Linear(4, 2)

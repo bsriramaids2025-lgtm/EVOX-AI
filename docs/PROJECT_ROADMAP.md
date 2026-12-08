@@ -1,10 +1,10 @@
 # EVOX-AI Master Roadmap
 
-Updated for Phase 37 on 2026-12-08.
+Updated for Phase 38 on 2026-12-08.
 
 ## Completed implementation phases
 
-Phases 01–33 and Phases 35–37 are recorded in the master project report and
+Phases 01–33 and Phases 35–38 are recorded in the master project report and
 phase documents. Phase 25.1 adds the audited Streamlit application; Phase 26
 adds trained CIFAR-10 image classification; Phase 27 introduced calibration
 helpers, and Phase 37 validates temperature scaling and OOD behavior using the
@@ -15,8 +15,9 @@ replay and Online EWC.
 ## Incomplete evidence
 
 - **Phase 34 CIFAR-10 continual-learning benchmark: INCOMPLETE.** No results are
-  verified. Do not cite benchmark metrics until the run is completed with a
-  documented split and report. Phase 35 did not retry its dataset download.
+  verified in the original phase. Phase 38 now supplies a separate, completed
+  offline benchmark; see its report. The Phase 34 script history remains
+  incomplete and no Phase 35 dataset retry was performed.
 - **Phase 35 deployment: configuration complete, remote deployment unverified.**
   Docker CLI was unavailable on the implementation host; no cloud credentials
   or deployed service were used.
@@ -37,16 +38,13 @@ replay and Online EWC.
 
 ## Next phases
 
-1. **Phase 38 — Phase 34 benchmark:** run the configured continual-learning
-   benchmark only with local data already present; do not retry downloads
-   automatically. Record checksums/splits/seeds and measured replay/EWC results.
-2. **Phase 39 — Deployment release verification:** build and scan the production
+1. **Phase 39 — Deployment release verification:** build and scan the production
    images, validate model artifact provisioning, deploy to a billing-enabled
    Cloud Run project, verify health/inference from public endpoints, and record
    actual URLs and costs only after measurement.
-3. **Phase 40 — Model quality and multimodal evaluation:** improve audio/video
+2. **Phase 40 — Model quality and multimodal evaluation:** improve audio/video
    quality, train a real generic fusion head on paired data, and validate
    explainability methods against trained checkpoints.
-4. **Phase 41 — Observability and load evaluation:** add request-level metrics,
+3. **Phase 41 — Observability and load evaluation:** add request-level metrics,
    resource limits and rate controls, then report CPU latency and concurrency
    behavior using a reproducible workload.

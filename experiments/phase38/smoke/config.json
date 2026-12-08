@@ -1,0 +1,44 @@
+{
+  "mode": "smoke",
+  "seed": 42,
+  "task_order": [
+    [
+      0,
+      1
+    ],
+    [
+      2,
+      3
+    ],
+    [
+      4,
+      5
+    ],
+    [
+      6,
+      7
+    ],
+    [
+      8,
+      9
+    ]
+  ],
+  "train_examples_per_class": 20,
+  "test_examples_per_class": 20,
+  "epochs": 1,
+  "batch_size": 32,
+  "methods": [
+    "naive",
+    "ewc",
+    "online_ewc",
+    "lwf",
+    "class_balanced_replay",
+    "hybrid"
+  ],
+  "timeout_seconds": 180.0,
+  "runtime": {
+    "python": "3.11.15",
+    "pytorch": "2.11.0+cpu",
+    "device": "cpu"
+  }
+}

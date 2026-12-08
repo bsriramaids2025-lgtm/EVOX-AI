@@ -44,13 +44,23 @@ class ClassBalancedReplayBuffer:
         self._rebalance()
 
     def _rebalance(self) -> None:
-        total = sum(len(v) for v in self._by_class.values())
-        if total <= self.capacity:
+        if self.capacity == 0:
+            self._by_class.clear()
             return
-        per_class_cap = max(1, self.capacity // max(1, len(self._by_class)))
-        for lbl, bucket in self._by_class.items():
-            if len(bucket) > per_class_cap:
-                self._by_class[lbl] = bucket[:per_class_cap]
+        labels = sorted(label for label, bucket in self._by_class.items() if bucket)
+        if not labels:
+            return
+        # Capacity is a global invariant. When there are more classes than
+        # slots, only the first `capacity` labels can be represented; when
+        # capacity is larger, distribute the remainder deterministically.
+        if len(labels) > self.capacity:
+            labels = labels[: self.capacity]
+            self._by_class = defaultdict(list, {label: self._by_class[label] for label in labels})
+            self._seen_by_class = defaultdict(int, {label: self._seen_by_class[label] for label in labels})
+        base, remainder = divmod(self.capacity, len(labels))
+        for position, label in enumerate(labels):
+            quota = base + (1 if position < remainder else 0)
+            self._by_class[label] = self._by_class[label][:quota]
 
     def sample(self, count: int) -> list[tuple[Any, int]]:
         if count < 0:
