@@ -68,6 +68,7 @@ _IMAGE_MODEL_LOAD_LOCK = threading.Lock()
 def _load_image_model(checkpoint: str, calibration: str, config_path: str):
     """Load a validated EVOX core once per resolved checkpoint pair."""
     from evox import EVOX
+    import yaml
 
     image_checkpoint = Path(checkpoint)
     if not image_checkpoint.is_file():
@@ -75,7 +76,21 @@ def _load_image_model(checkpoint: str, calibration: str, config_path: str):
     # Keep the existing EVOX core and attach the same validated trained head.
     from evox.vision import load_cifar10_checkpoint, load_image_calibration
 
-    model = EVOX.from_config(config_path)
+    config_file = Path(config_path)
+    if not config_file.is_file():
+        raise FileNotFoundError(f"EVOX configuration is unavailable: '{config_file}'.")
+    raw = yaml.safe_load(config_file.read_text(encoding="utf-8"))
+    raw = raw or {}
+    model = EVOX(
+        modalities=tuple(raw.get("modalities", ["image", "text"])),
+        embedding_dim=int(raw.get("embedding_dim", 64)),
+        num_classes=int(raw.get("num_classes", 4)),
+        fusion_type=str(raw.get("fusion_type", "transformer")),
+        image_size=tuple(raw.get("image_size", [64, 64])),
+        vocab_size=int(raw.get("vocab_size", 5000)),
+        max_length=int(raw.get("max_length", 32)),
+        device="cpu",
+    )
     classifier, _ = load_cifar10_checkpoint(image_checkpoint, device="cpu")
     object.__setattr__(model, "image_classifier", classifier)
     calibration_path = Path(calibration)

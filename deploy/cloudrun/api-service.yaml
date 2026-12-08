@@ -17,6 +17,18 @@ spec:
           ports:
             - name: http1
               containerPort: 8080
+          startupProbe:
+            httpGet:
+              path: /health/ready
+              port: 8080
+            periodSeconds: 10
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8080
+            periodSeconds: 30
+            failureThreshold: 3
           resources:
             limits:
               cpu: "1"
@@ -32,6 +44,14 @@ spec:
               value: /app/src/evox/assets/cifar10_classifier.pt
             - name: EVOX_IMAGE_CALIBRATION
               value: /app/src/evox/assets/cifar10_calibration_phase27.json
+            - name: EVOX_TEXT_CHECKPOINT
+              value: /app/models/ag_news_text.pt
+            - name: EVOX_TEXT_VOCABULARY
+              value: /app/models/ag_news_vocab.json
+            - name: EVOX_AUDIO_CHECKPOINT
+              value: /app/models/speech_commands_audio.pt
+            - name: EVOX_VIDEO_CHECKPOINT
+              value: /app/models/ucf101_video.pt
             - name: EVOX_API_TOKEN
               valueFrom:
                 secretKeyRef:

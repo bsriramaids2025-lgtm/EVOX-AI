@@ -52,7 +52,9 @@ def test_auth_and_text_inference():
     client = TestClient(create_app(engines={"text": object()}, settings=settings))
     assert client.get("/models").status_code == 401
     headers = {"Authorization": "Bearer secret-test"}
-    assert client.get("/models", headers=headers).json()["models"] == ["audio", "image", "text", "video"]
+    assert client.get("/models", headers=headers).json()["models"] == [
+        "audio", "image", "image_calibration", "text", "video"
+    ]
     assert client.post("/predict/text", json={"texts": ["hello"]}, headers=headers).json() == {
         "status": "ok", "num_inputs": 1
     }
@@ -90,12 +92,51 @@ def test_upload_limit_is_bounded():
     assert response.status_code == 413
 
 
+def test_text_endpoint_uses_available_checkpoint(monkeypatch, tmp_path):
+    checkpoint = tmp_path / "text.pt"
+    vocabulary = tmp_path / "vocab.json"
+    checkpoint.touch()
+    vocabulary.touch()
+    monkeypatch.setattr(
+        "evox.deployment.ui_helpers.predict_ag_news_text",
+        lambda text, checkpoint_path, vocabulary_path: {"label": "Sci/Tech", "text": text},
+    )
+    settings = ProductionSettings(text_checkpoint=str(checkpoint), text_vocabulary=str(vocabulary))
+    response = TestClient(create_app(settings=settings)).post(
+        "/predict/text", json={"texts": ["new chip"]}
+    )
+    assert response.status_code == 200
+    assert response.json()["predictions"] == [{"label": "Sci/Tech", "text": "new chip"}]
+
+
+def test_audio_video_routes_forward_configured_checkpoint(monkeypatch, tmp_path):
+    from evox.deployment import api
+
+    calls = []
+    monkeypatch.setattr(
+        api,
+        "_optional_file_inference",
+        lambda modality, data, suffix, checkpoint: calls.append((modality, suffix, checkpoint)) or {"ok": True},
+    )
+    settings = ProductionSettings(
+        audio_checkpoint="mounted/audio.pt", video_checkpoint="mounted/video.pt"
+    )
+    client = TestClient(create_app(settings=settings))
+    assert client.post("/predict/audio", files={"file": ("a.wav", b"wave", "audio/wav")}).status_code == 200
+    assert client.post("/predict/video", files={"file": ("v.avi", b"video", "video/x-msvideo")}).status_code == 200
+    assert calls == [
+        ("audio", ".wav", "mounted/audio.pt"),
+        ("video", ".avi", "mounted/video.pt"),
+    ]
+
+
 def test_docker_and_cloudrun_configuration_parse():
     root = Path(__file__).parents[1]
     compose = yaml.safe_load((root / "docker-compose.yml").read_text(encoding="utf-8"))
     assert set(compose["services"]) == {"api", "frontend"}
     assert compose["services"]["api"]["healthcheck"]
     assert compose["services"]["frontend"]["depends_on"]["api"]["condition"] == "service_healthy"
+    assert compose["services"]["frontend"]["environment"]["EVOX_API_BASE_URL"] == "http://api:8080"
     for name in ("api-service.yaml", "ui-service.yaml"):
         manifest = yaml.safe_load((root / "deploy" / "cloudrun" / name).read_text(encoding="utf-8"))
         container = manifest["spec"]["template"]["spec"]["containers"][0]

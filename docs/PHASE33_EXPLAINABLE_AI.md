@@ -18,3 +18,4 @@
 ## 3. Limitations
 - Gradient-based attributions measure local input sensitivity, not global causal proof.
 - Untrained/randomly initialized heads (such as the demo image/audio/video heads in `run_phase33_explainability.py`) yield near-uniform class probabilities.
+- **Phase 36 verification:** the saved Phase 33 metric artifact is a synthetic method smoke test. The script uses randomly initialized image/audio/video/multimodal models and a hand-written text scoring rule; its attribution scores/timings do not explain the deployed Phase 26–29 trained checkpoints.

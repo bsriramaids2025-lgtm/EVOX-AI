@@ -17,6 +17,18 @@ spec:
           ports:
             - name: http1
               containerPort: 8501
+          startupProbe:
+            httpGet:
+              path: /_stcore/health
+              port: 8501
+            periodSeconds: 10
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /_stcore/health
+              port: 8501
+            periodSeconds: 30
+            failureThreshold: 3
           resources:
             limits:
               cpu: "1"

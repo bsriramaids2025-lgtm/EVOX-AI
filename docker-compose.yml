@@ -10,6 +10,10 @@ services:
       EVOX_MAX_UPLOAD_BYTES: ${EVOX_MAX_UPLOAD_BYTES:-10485760}
       EVOX_IMAGE_CHECKPOINT: /app/models/cifar10_classifier.pt
       EVOX_IMAGE_CALIBRATION: /app/models/cifar10_calibration_phase27.json
+      EVOX_TEXT_CHECKPOINT: /app/models/ag_news_text.pt
+      EVOX_TEXT_VOCABULARY: /app/models/ag_news_vocab.json
+      EVOX_AUDIO_CHECKPOINT: /app/models/speech_commands_audio.pt
+      EVOX_VIDEO_CHECKPOINT: /app/models/ucf101_video.pt
     ports:
       - "127.0.0.1:8000:8080"
     volumes:
@@ -28,9 +32,14 @@ services:
       context: .
       dockerfile: docker/frontend.Dockerfile
     environment:
-      EVOX_API_BASE_URL: http://api:8000
+      EVOX_API_BASE_URL: http://api:8080
       EVOX_API_TOKEN: ${EVOX_API_TOKEN:-}
       EVOX_IMAGE_CHECKPOINT: /app/models/cifar10_classifier.pt
+      EVOX_IMAGE_CALIBRATION: /app/models/cifar10_calibration_phase27.json
+      EVOX_TEXT_CHECKPOINT: /app/models/ag_news_text.pt
+      EVOX_TEXT_VOCABULARY: /app/models/ag_news_vocab.json
+      EVOX_AUDIO_CHECKPOINT: /app/models/speech_commands_audio.pt
+      EVOX_VIDEO_CHECKPOINT: /app/models/ucf101_video.pt
     ports:
       - "127.0.0.1:8501:8501"
     volumes:

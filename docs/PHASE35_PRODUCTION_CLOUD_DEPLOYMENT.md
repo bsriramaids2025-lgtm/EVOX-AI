@@ -40,6 +40,11 @@ Copy-Item .env.example .env
 # Optional: provide ignored model artifacts for the containers.
 New-Item -ItemType Directory -Force models
 Copy-Item src/evox/assets/cifar10_classifier.pt models/
+# Add optional modality artifacts when they are available locally.
+Copy-Item experiments/phase25_1/ag_news_text.pt models/ -ErrorAction SilentlyContinue
+Copy-Item experiments/phase25_1/ag_news_vocab.json models/ -ErrorAction SilentlyContinue
+Copy-Item experiments/phase28/speech_commands_audio.pt models/ -ErrorAction SilentlyContinue
+Copy-Item experiments/phase29/ucf101_video.pt models/ -ErrorAction SilentlyContinue
 # Set a long random EVOX_API_TOKEN before changing EVOX_ENV to production.
 docker compose build
 docker compose up -d
@@ -86,6 +91,12 @@ gcloud run services replace deploy/cloudrun/ui-service.yaml --region us-central1
 Create the `evox-api-token` Secret Manager secret before deploying and grant the
 Cloud Run runtime service account `roles/secretmanager.secretAccessor`. Ensure
 the API and UI image tags point at the same code revision.
+
+Cloud Run service invocation IAM is configured separately from these Knative
+service manifests. Before exposing the UI, explicitly decide whether users
+authenticate through Cloud Run IAM or whether the UI is public. Restrict API
+invokers to the intended caller (and retain the application bearer-token check)
+instead of making the API broadly invokable by default.
 
 Cloud Run's free tier is usage-based and needs a billing-enabled Google Cloud
 project. The current request-based allowance includes 180,000 vCPU-seconds,

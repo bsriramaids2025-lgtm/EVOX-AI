@@ -102,6 +102,7 @@ def create_app(engines: dict[str, Any] | None = None, *, settings=None):
             "status": "ready",
             "models": {
                 "image": "available" if image_ready else "unavailable",
+                "image_calibration": "available" if Path(config.image_calibration).is_file() else "unavailable",
                 "text": "available" if Path(config.text_checkpoint).is_file() and Path(config.text_vocabulary).is_file() else "unavailable",
                 "audio": "available" if Path(config.audio_checkpoint).is_file() else "unavailable",
                 "video": "available" if Path(config.video_checkpoint).is_file() else "unavailable",
@@ -115,6 +116,7 @@ def create_app(engines: dict[str, Any] | None = None, *, settings=None):
 
         paths = {
             "image": (config.image_checkpoint,),
+            "image_calibration": (config.image_calibration,),
             "text": (config.text_checkpoint, config.text_vocabulary),
             "audio": (config.audio_checkpoint,),
             "video": (config.video_checkpoint,),
@@ -134,7 +136,22 @@ def create_app(engines: dict[str, Any] | None = None, *, settings=None):
             if hasattr(engine, "predict"):
                 return {"status": "ok", "predictions": [engine.predict(item) for item in req.texts]}
             return {"status": "ok", "num_inputs": len(req.texts)}
-        raise HTTPException(status_code=404, detail="Text model is not loaded.")
+        from pathlib import Path
+
+        if not Path(config.text_checkpoint).is_file() or not Path(config.text_vocabulary).is_file():
+            raise HTTPException(status_code=404, detail="Text model is not loaded.")
+        from evox.deployment.ui_helpers import predict_ag_news_text
+
+        try:
+            return {
+                "status": "ok",
+                "predictions": [
+                    predict_ag_news_text(item, config.text_checkpoint, config.text_vocabulary)
+                    for item in req.texts
+                ],
+            }
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="Text input could not be processed.") from exc
 
     @app.post("/predict/image")
     async def predict_image(file: UploadFile = File(...), authorization: str | None = Header(default=None)):
@@ -167,20 +184,21 @@ def create_app(engines: dict[str, Any] | None = None, *, settings=None):
         if file is None:
             raise HTTPException(status_code=400, detail="Upload a WAV audio file.")
         data = await read_upload(file, {"audio/wav", "audio/x-wav", "audio/vnd.wave"})
-        return _optional_file_inference("audio", data, ".wav")
+        return _optional_file_inference("audio", data, ".wav", config.audio_checkpoint)
 
     @app.post("/predict/video")
     async def predict_video(file: UploadFile | None = File(default=None), authorization: str | None = Header(default=None)) -> dict[str, Any]:
         authorize(authorization)
         if file is None:
             raise HTTPException(status_code=400, detail="Upload a video file.")
-        data = await read_upload(file, {"video/mp4", "video/webm", "video/quicktime"})
-        return _optional_file_inference("video", data, ".mp4")
+        data = await read_upload(file, {"video/mp4", "video/webm", "video/quicktime", "video/x-msvideo"})
+        suffix = ".avi" if file.content_type == "video/x-msvideo" else ".mp4"
+        return _optional_file_inference("video", data, suffix, config.video_checkpoint)
 
     return app
 
 
-def _optional_file_inference(modality: str, data: bytes, suffix: str) -> dict[str, Any]:
+def _optional_file_inference(modality: str, data: bytes, suffix: str, checkpoint: str) -> dict[str, Any]:
     """Call existing optional modality helpers with private temporary files."""
     import tempfile
     from pathlib import Path
@@ -193,9 +211,12 @@ def _optional_file_inference(modality: str, data: bytes, suffix: str) -> dict[st
             path = Path(handle.name)
         if modality == "audio":
             from evox.deployment.ui_helpers import predict_speech_commands_audio as predict
+
+            return predict(path, ckpt_path=checkpoint)
         else:
             from evox.deployment.ui_helpers import predict_ucf101_video as predict
-        return predict(path)
+
+            return predict(path, ckpt_path=checkpoint)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=503, detail=f"Optional {modality} model is unavailable.") from exc
     except ValueError as exc:

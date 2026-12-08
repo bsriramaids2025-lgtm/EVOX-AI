@@ -67,6 +67,12 @@ EVOX-AI/
    pip install -r requirements.txt
    ```
 
+   For the API and Streamlit app, install the production web dependencies too:
+
+   ```powershell
+   pip install -r requirements-production.txt
+   ```
+
 4. **Install development dependencies (optional):**
 
    ```powershell
@@ -228,6 +234,18 @@ in [PHASE35_PRODUCTION_CLOUD_DEPLOYMENT.md](docs/PHASE35_PRODUCTION_CLOUD_DEPLOY
 No remote deployment is claimed. The Phase 34 CIFAR-10 benchmark remains
 incomplete, with no metrics claimed.
 
+## Final integration and release QA (Phase 36)
+
+The final audit, local inference measurements, known model-quality limitations,
+installation/run/API instructions, and verified/unverified release checks are in
+the [final project report](docs/FINAL_EVOX_AI_REPORT.md),
+[architecture](docs/FINAL_ARCHITECTURE.md),
+[test report](docs/FINAL_TEST_REPORT.md), and
+[known limitations](docs/KNOWN_LIMITATIONS.md). Phase 27 calibration/OOD
+results and Phase 33 explainability scores are explicitly marked as synthetic
+or unavailable where they do not verify the trained models. Codex was the
+primary implementation agent for Phase 36.
+
 ## Real Dataset Experiments (Phase 10)
 
 The acquisition workflow downloads and validates the official CIFAR-10,
@@ -244,7 +262,7 @@ datasets. The independent tasks do not demonstrate cross-modal understanding.
 
 ## Development Workflow
 
-- **Primary Implementation:** Antigravity
-- **Secondary Coding & Review:** Codex
+- **Primary Implementation (Phase 36):** Codex
+- **Earlier Phase Contributions:** Antigravity and other contributors, as noted in the repository history
 - **Architecture & Technical Review:** ChatGPT
 - **Version Control:** GitHub (`main` branch)

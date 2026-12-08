@@ -42,8 +42,11 @@ def test_inference_engine_and_optimization() -> None:
 def test_fastapi_openapi_and_endpoints() -> None:
     from fastapi.testclient import TestClient
     from evox.deployment.api import create_app
+    from evox.deployment.production import ProductionSettings
 
-    client = TestClient(create_app())
+    client = TestClient(create_app(settings=ProductionSettings(
+        text_checkpoint="missing-text.pt", text_vocabulary="missing-vocab.json"
+    )))
     openapi_resp = client.get("/openapi.json")
     assert openapi_resp.status_code == 200
     assert "/predict/text" in openapi_resp.json()["paths"]

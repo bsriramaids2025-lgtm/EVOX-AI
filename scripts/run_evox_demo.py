@@ -9,6 +9,10 @@ from evox.utils.reproducibility import set_seed
 def main() -> None:
     set_seed(2026)
     model = EVOX.from_config("configs/evox.yaml")
+    print(
+        "Smoke demo only: the generic EVOX fusion classifier has no trained "
+        "checkpoint; class, confidence, and OOD outputs below are not validated predictions."
+    )
 
     img = torch.rand(2, 3, 64, 64)
     toks = torch.randint(1, 5000, (2, 32))

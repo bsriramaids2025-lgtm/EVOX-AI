@@ -15,6 +15,7 @@ from evox.deployment.ui_helpers import (
     load_json_safe,
     predict_ag_news_text,
     predict_speech_commands_audio,
+    predict_ucf101_video,
     preprocess_image_file,
     run_evox_inference,
 )
@@ -113,6 +114,14 @@ def _predict_image(image_bytes: bytes):
 
 
 def _render_result(res) -> None:
+    if not getattr(res, "checkpoint_loaded", False):
+        st.warning(
+            "This generic fusion head has no trained checkpoint. Its class and confidence outputs are not "
+            "meaningful model predictions, and its OOD flag is not validated; use this panel only to inspect "
+            "the untrained integration path."
+        )
+        st.caption(f"Inputs processed: {', '.join(res.used_modalities)} · {res.latency_ms:.2f} ms")
+        return
     ood_flag = bool(getattr(res, "is_ood", [False])[0])
     ood_badge = '<span class="evox-badge" style="border-color:#f59e0b;color:#fbbf24;">OOD WARNING: Low Confidence</span>' if ood_flag else ""
     st.markdown(
@@ -149,6 +158,7 @@ def main() -> None:
         try:
             api_status = requests.get(f"{hosted_api}/health/ready", timeout=5).json()
             status["image_checkpoint_available"] = api_status.get("models", {}).get("image") == "available"
+            status["image_calibration_available"] = api_status.get("models", {}).get("image_calibration") == "available"
         except (requests.RequestException, ValueError):
             status["image_checkpoint_available"] = False
 
@@ -261,6 +271,7 @@ def main() -> None:
 
     elif section == "Audio Intelligence":
         st.header("Audio Intelligence (Speech Commands)")
+        st.warning("The Phase 28 model scored 8.0% test accuracy on 35 classes (chance baseline: 2.9%); treat individual predictions as experimental.")
         up = st.file_uploader("Upload Audio (WAV)", type=["wav"])
         if up is not None:
             st.audio(up)
@@ -275,7 +286,10 @@ def main() -> None:
                     tmp.write(up.getvalue())
                     tmp_path = Path(tmp.name)
                 try:
-                    out = predict_speech_commands_audio(tmp_path)
+                    out = predict_speech_commands_audio(
+                        tmp_path,
+                        ckpt_path=os.getenv("EVOX_AUDIO_CHECKPOINT", "experiments/phase28/speech_commands_audio.pt"),
+                    )
                     st.success(
                         f"Predicted Command: **{out['label']}** | Confidence: **{out['confidence']:.3f}** | "
                         f"Latency: {out['latency_ms']:.2f} ms"
@@ -288,12 +302,17 @@ def main() -> None:
 
     elif section == "Text Intelligence":
         st.header("Text Intelligence (AG News)")
+        st.caption("Phase 25.1 reported 68.2% accuracy; evaluation details are limited in the saved metrics artifact.")
         txt = st.text_area("Enter Text", "Apple announces new silicon chip for laptops")
         if st.button("Run Text Inference"):
             if not txt.strip():
                 st.warning("Please enter non-empty text.")
             elif status["text_checkpoint_available"]:
-                out = predict_ag_news_text(txt)
+                out = predict_ag_news_text(
+                    txt,
+                    ckpt_path=os.getenv("EVOX_TEXT_CHECKPOINT", "experiments/phase25_1/ag_news_text.pt"),
+                    vocab_path=os.getenv("EVOX_TEXT_VOCABULARY", "experiments/phase25_1/ag_news_vocab.json"),
+                )
                 st.success(
                     f"Category: **{out['label']}** | Confidence: **{out['confidence']:.3f}** | "
                     f"Latency: {out['latency_ms']:.2f} ms | Checkpoint: Trained"
@@ -303,11 +322,36 @@ def main() -> None:
 
     elif section == "Video Intelligence":
         st.header("Video Intelligence")
+        st.warning("The Phase 29 checkpoint was evaluated on only 7 clips from a 5-class subset (top-1 28.6%, macro F1 8.9%); predictions are exploratory.")
         up = st.file_uploader("Upload Video", type=["mp4", "avi"])
         if up is not None:
             st.video(up)
         if not status["cv2_available"]:
             st.warning("Real video frame decoding is unavailable because `opencv-python` (`cv2`) is not installed in `.venv`.")
+        if st.button("Run Video Inference"):
+            if up is None:
+                st.warning("Please upload a video file first.")
+            elif not status["video_checkpoint_available"] or not status["cv2_available"]:
+                st.warning("A trained UCF101 checkpoint and OpenCV decoder are required.")
+            else:
+                import tempfile
+                from pathlib import Path
+
+                suffix = Path(up.name).suffix.lower() or ".mp4"
+                with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+                    tmp.write(up.getvalue())
+                    tmp_path = Path(tmp.name)
+                try:
+                    out = predict_ucf101_video(
+                        tmp_path,
+                        ckpt_path=os.getenv("EVOX_VIDEO_CHECKPOINT", "experiments/phase29/ucf101_video.pt"),
+                    )
+                    st.write(f"Predicted action: **{out['label']}** · confidence {out['confidence']:.1%} · {out['latency_ms']:.1f} ms")
+                    st.json(out["top_k"])
+                except (ValueError, RuntimeError, FileNotFoundError) as exc:
+                    st.error(f"Video could not be processed: {exc}")
+                finally:
+                    tmp_path.unlink(missing_ok=True)
 
     elif section == "Multimodal Intelligence":
         st.header("Multimodal Intelligence Workspace")
@@ -329,6 +373,14 @@ def main() -> None:
         if p21:
             st.subheader("Phase 21 Measured Image-Text Retrieval")
             st.json(p21)
+        p32 = load_json_safe("experiments/phase32/reasoning_metrics.json")
+        if p32:
+            st.subheader("Phase 32 Paired Product Image-Text Retrieval")
+            st.caption(
+                "Recall@10 was 12.0% image-to-text and 10.8% text-to-image on 250 held-out pairs. "
+                "Text uses hashed bag-of-words and image features use a frozen random encoder; results are exploratory."
+            )
+            st.json({"retrieval_i2t": p32.get("retrieval_i2t"), "retrieval_t2i": p32.get("retrieval_t2i")})
         st.info("Audio-text and video-text retrieval are unavailable (no genuine paired datasets in repository).")
 
     elif section == "Continual Learning":

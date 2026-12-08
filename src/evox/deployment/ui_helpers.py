@@ -71,8 +71,12 @@ def get_system_status() -> dict[str, Any]:
         "device_name": info["device_name"],
         "cuda_available": info["cuda_available"],
         "cv2_available": cv2_ok,
-        "text_checkpoint_available": Path(os.getenv("EVOX_TEXT_CHECKPOINT", "experiments/phase25_1/ag_news_text.pt")).is_file(),
+        "text_checkpoint_available": (
+            Path(os.getenv("EVOX_TEXT_CHECKPOINT", "experiments/phase25_1/ag_news_text.pt")).is_file()
+            and Path(os.getenv("EVOX_TEXT_VOCABULARY", "experiments/phase25_1/ag_news_vocab.json")).is_file()
+        ),
         "audio_checkpoint_available": Path(os.getenv("EVOX_AUDIO_CHECKPOINT", "experiments/phase28/speech_commands_audio.pt")).is_file(),
+        "video_checkpoint_available": Path(os.getenv("EVOX_VIDEO_CHECKPOINT", "experiments/phase29/ucf101_video.pt")).is_file(),
         "image_checkpoint_available": Path(os.getenv("EVOX_IMAGE_CHECKPOINT", "src/evox/assets/cifar10_classifier.pt")).is_file(),
         "image_calibration_available": Path(os.getenv("EVOX_IMAGE_CALIBRATION", "src/evox/assets/cifar10_calibration_phase27.json")).is_file(),
     }
