@@ -6,7 +6,7 @@ The project pairs Streamlit (`evox.deployment.ui`) with FastAPI
 (`evox.deployment.api`). The API retains `/health`, `/models`, `/predict/text`,
 `/predict/audio`, and `/predict/video`; it adds liveness, readiness, and CIFAR-10
 image inference. Image inference uses the existing EVOX core, validated Phase
-26 checkpoint loader, Phase 27 calibration artifact when installed, CPU
+26 checkpoint loader, checkpoint-matched Phase 37 calibration artifact when installed, CPU
 inference, and a process cache so the checkpoint is not reloaded per request.
 Existing Streamlit text/audio/video helpers now cache model instances too.
 Audio, text, and video API paths remain optional and return bounded errors when
@@ -40,6 +40,7 @@ Copy-Item .env.example .env
 # Optional: provide ignored model artifacts for the containers.
 New-Item -ItemType Directory -Force models
 Copy-Item src/evox/assets/cifar10_classifier.pt models/
+Copy-Item src/evox/assets/cifar10_calibration_phase37.json models/
 # Add optional modality artifacts when they are available locally.
 Copy-Item experiments/phase25_1/ag_news_text.pt models/ -ErrorAction SilentlyContinue
 Copy-Item experiments/phase25_1/ag_news_vocab.json models/ -ErrorAction SilentlyContinue

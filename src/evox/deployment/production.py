@@ -21,7 +21,7 @@ class ProductionSettings:
     api_token: str | None = None
     max_upload_bytes: int = 10 * 1024 * 1024
     image_checkpoint: str = "src/evox/assets/cifar10_classifier.pt"
-    image_calibration: str = "src/evox/assets/cifar10_calibration_phase27.json"
+    image_calibration: str = "src/evox/assets/cifar10_calibration_phase37.json"
     config_path: str = "configs/evox.yaml"
     text_checkpoint: str = "experiments/phase25_1/ag_news_text.pt"
     text_vocabulary: str = "experiments/phase25_1/ag_news_vocab.json"
@@ -41,7 +41,7 @@ class ProductionSettings:
             api_token=token,
             max_upload_bytes=max_upload,
             image_checkpoint=os.getenv("EVOX_IMAGE_CHECKPOINT", "src/evox/assets/cifar10_classifier.pt"),
-            image_calibration=os.getenv("EVOX_IMAGE_CALIBRATION", "src/evox/assets/cifar10_calibration_phase27.json"),
+            image_calibration=os.getenv("EVOX_IMAGE_CALIBRATION", "src/evox/assets/cifar10_calibration_phase37.json"),
             config_path=os.getenv("EVOX_CONFIG_PATH", "configs/evox.yaml"),
             text_checkpoint=os.getenv("EVOX_TEXT_CHECKPOINT", "experiments/phase25_1/ag_news_text.pt"),
             text_vocabulary=os.getenv("EVOX_TEXT_VOCABULARY", "experiments/phase25_1/ag_news_vocab.json"),
@@ -62,6 +62,21 @@ class ProductionSettings:
 
 
 _IMAGE_MODEL_LOAD_LOCK = threading.Lock()
+
+
+def image_calibration_status(checkpoint: str, calibration: str) -> str:
+    """Return unavailable, incompatible, or available for a checkpoint-bound artifact."""
+    checkpoint_path = Path(checkpoint)
+    calibration_path = Path(calibration)
+    if not checkpoint_path.is_file() or not calibration_path.is_file():
+        return "unavailable"
+    from evox.vision import CalibrationArtifactError, load_image_calibration
+
+    try:
+        load_image_calibration(calibration_path, checkpoint_path=checkpoint_path)
+    except (CalibrationArtifactError, OSError):
+        return "incompatible"
+    return "available"
 
 
 @lru_cache(maxsize=2)

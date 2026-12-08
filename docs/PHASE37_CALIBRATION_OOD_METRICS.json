@@ -1,0 +1,129 @@
+{
+  "calibration": {
+    "calibrated_ood_threshold": 0.4056933522224426,
+    "examples": 2000,
+    "original_ood_threshold": 0.3850758671760559,
+    "target_id_coverage": 0.95,
+    "temperature": 0.9053314736016033
+  },
+  "checkpoint": {
+    "loaded_from_trained_checkpoint": true,
+    "metadata": {
+      "best_epoch": 8,
+      "dataset": "cifar10",
+      "device_at_training": "cpu",
+      "epochs": 8,
+      "train_examples": 45000,
+      "training_seed": 2026,
+      "validation_examples": 5000
+    },
+    "path": "src\\evox\\assets\\cifar10_classifier.pt",
+    "sha256": "03c53cf2a14f961b0b9aaa1487c6882c863a929539aef86a37be0d4586c4793a"
+  },
+  "datasets": {
+    "cifar10": "Official CIFAR-10 Python archive, existing local copy",
+    "fashion_mnist_label_counts": [
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000
+    ],
+    "fashion_mnist_ood": "Fashion-MNIST official test split, 10,000 grayscale images, MIT-licensed source",
+    "sha256": {
+      "data\\raw\\images\\cifar10\\data_batch_1": "54636561a3ce25bd3e19253c6b0d8538147b0ae398331ac4a2d86c6d987368cd",
+      "data\\raw\\images\\cifar10\\data_batch_2": "766b2cef9fbc745cf056b3152224f7cf77163b330ea9a15f9392beb8b89bc5a8",
+      "data\\raw\\images\\cifar10\\data_batch_3": "0f00d98ebfb30b3ec0ad19f9756dc2630b89003e10525f5e148445e82aa6a1f9",
+      "data\\raw\\images\\cifar10\\data_batch_4": "3f7bb240661948b8f4d53e36ec720d8306f5668bd0071dcb4e6c947f78e9682b",
+      "data\\raw\\images\\cifar10\\data_batch_5": "d91802434d8376bbaeeadf58a737e3a1b12ac839077e931237e0dcd43adcb154",
+      "data\\raw\\images\\cifar10\\test_batch": "f53d8d457504f7cff4ea9e021afcf0e0ad8e24a91f3fc42091b8adef61157831",
+      "data\\raw\\ood\\fashion_mnist\\t10k-images-idx3-ubyte.gz": "346e55b948d973a97e58d2351dde16a484bd415d4595297633bb08f03db6a073",
+      "data\\raw\\ood\\fashion_mnist\\t10k-labels-idx1-ubyte.gz": "67da17c76eaffca5446c3361aaab5c3cd6d1c2608764d35dfb1850b086bf8dd5"
+    }
+  },
+  "execution": {
+    "batch_size": 256,
+    "device": "cpu",
+    "inference_seconds_all_splits": 16.45310199999949,
+    "torch_threads": 6
+  },
+  "final_test": {
+    "calibrated": {
+      "accuracy": 0.7941250205039978,
+      "brier_score": 0.28976696729660034,
+      "ece": 0.009677592664957047,
+      "mean_max_confidence": 0.7947840094566345,
+      "nll": 0.591641902923584
+    },
+    "examples": 8000,
+    "original": {
+      "accuracy": 0.7941250205039978,
+      "brier_score": 0.29070258140563965,
+      "ece": 0.02275441400706768,
+      "mean_max_confidence": 0.7727802991867065,
+      "nll": 0.5938567519187927
+    },
+    "prediction_agreement_after_temperature_scaling": 1.0
+  },
+  "limitations": [
+    "The final CIFAR-10 test partition is disjoint from calibration in this Phase 37 run. The frozen checkpoint's full official test set had been summarized in earlier phases, so this is not a previously unseen project-level benchmark.",
+    "OOD results cover Fashion-MNIST only and should not be generalized to all unfamiliar images or domains.",
+    "The fixed 95% ID-coverage threshold is calibrated from ID examples only; validation reports its held-out false-OOD rate."
+  ],
+  "method": "scalar temperature scaling; low calibrated max-softmax confidence for OOD",
+  "ood_test": {
+    "calibrated": {
+      "auroc": 0.6788306625,
+      "confidence_threshold": 0.4056933522224426,
+      "id_examples": 8000,
+      "id_false_ood_rate": 0.0535,
+      "ood_detection_rate": 0.1226,
+      "ood_examples": 10000
+    },
+    "dataset": "Fashion-MNIST test",
+    "examples": 10000,
+    "original": {
+      "auroc": 0.6815740125,
+      "confidence_threshold": 0.3850758671760559,
+      "id_examples": 8000,
+      "id_false_ood_rate": 0.052875,
+      "ood_detection_rate": 0.1242,
+      "ood_examples": 10000
+    }
+  },
+  "phase": 37,
+  "plots": [
+    "assets/phase37_reliability.png",
+    "assets/phase37_ood_roc.png"
+  ],
+  "split_policy": {
+    "calibration": "200 examples per CIFAR-10 class from official test_batch; seed=3701.",
+    "final_test": "All remaining official test_batch samples; calibration and final-test indices are disjoint.",
+    "ood": "Complete official Fashion-MNIST test split; no OOD examples used to fit temperature or threshold.",
+    "phase26_train_validation": "Reconstructed torch.randperm(seed=2026); first 5,000 official train indices are validation, remainder were model training."
+  },
+  "validation": {
+    "calibrated": {
+      "accuracy": 0.800599992275238,
+      "brier_score": 0.27622777223587036,
+      "ece": 0.006980428472161293,
+      "mean_max_confidence": 0.7986088395118713,
+      "nll": 0.5600789189338684
+    },
+    "calibrated_id_false_ood_rate_at_calibration_threshold": 0.05460000038146973,
+    "examples": 5000,
+    "original": {
+      "accuracy": 0.800599992275238,
+      "brier_score": 0.27751678228378296,
+      "ece": 0.02652641572058201,
+      "mean_max_confidence": 0.7774351835250854,
+      "nll": 0.5637444853782654
+    },
+    "original_id_false_ood_rate_at_calibration_threshold": 0.0544000007212162
+  }
+}

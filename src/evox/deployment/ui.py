@@ -89,7 +89,7 @@ def _predict_image(image_bytes: bytes):
 
         image_model = load_image_model(
             os.getenv("EVOX_IMAGE_CHECKPOINT", "src/evox/assets/cifar10_classifier.pt"),
-            os.getenv("EVOX_IMAGE_CALIBRATION", "src/evox/assets/cifar10_calibration_phase27.json"),
+            os.getenv("EVOX_IMAGE_CALIBRATION", "src/evox/assets/cifar10_calibration_phase37.json"),
             os.getenv("EVOX_CONFIG_PATH", "configs/evox.yaml"),
         )
         return image_model.predict_image(preprocess_image(image_bytes))
@@ -109,7 +109,8 @@ def _predict_image(image_bytes: bytes):
     return SimpleNamespace(
         predicted_class=data["predicted_class"], class_id=data["class_id"], confidence=data["confidence"],
         calibrated_confidence=data.get("calibrated_confidence"), is_ood=data.get("is_ood"),
-        ood_threshold=None, temperature=None, top5=data["top5"], latency_ms=data["latency_ms"],
+        ood_threshold=data.get("ood_threshold"), temperature=data.get("temperature"),
+        top5=data["top5"], latency_ms=data["latency_ms"],
     )
 
 
@@ -194,7 +195,7 @@ def main() -> None:
         if not status["image_checkpoint_available"]:
             st.warning("Trained CIFAR-10 checkpoint is missing. Run `python scripts/train_cifar10_vision.py`.")
         if not status["image_calibration_available"]:
-            st.info("Temperature calibration and OOD warnings are unavailable until the Phase 27 calibration artifact is installed.")
+            st.info("Temperature calibration and OOD warnings are unavailable until the checkpoint-matched Phase 37 artifact is installed.")
         up = st.file_uploader("Upload Image", type=["png", "jpg", "jpeg", "webp", "bmp"], key="cifar10_image")
         if up is not None:
             image_bytes = up.getvalue()

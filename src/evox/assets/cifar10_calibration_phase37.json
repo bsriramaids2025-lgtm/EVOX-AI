@@ -1,0 +1,14 @@
+{
+  "calibration_dataset": "CIFAR-10 official test partition; phase37 calibration subset",
+  "calibration_examples": 2000,
+  "calibration_phase": 37,
+  "calibration_seed": 3701,
+  "checkpoint_sha256": "03c53cf2a14f961b0b9aaa1487c6882c863a929539aef86a37be0d4586c4793a",
+  "dataset": "cifar10",
+  "format_version": 1,
+  "method": "temperature_scaling",
+  "ood_dataset": "Fashion-MNIST official test split; MIT license",
+  "ood_threshold": 0.4056933522224426,
+  "target_id_coverage": 0.95,
+  "temperature": 0.9053314736016033
+}

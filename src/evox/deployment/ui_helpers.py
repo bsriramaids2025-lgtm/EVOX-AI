@@ -78,8 +78,16 @@ def get_system_status() -> dict[str, Any]:
         "audio_checkpoint_available": Path(os.getenv("EVOX_AUDIO_CHECKPOINT", "experiments/phase28/speech_commands_audio.pt")).is_file(),
         "video_checkpoint_available": Path(os.getenv("EVOX_VIDEO_CHECKPOINT", "experiments/phase29/ucf101_video.pt")).is_file(),
         "image_checkpoint_available": Path(os.getenv("EVOX_IMAGE_CHECKPOINT", "src/evox/assets/cifar10_classifier.pt")).is_file(),
-        "image_calibration_available": Path(os.getenv("EVOX_IMAGE_CALIBRATION", "src/evox/assets/cifar10_calibration_phase27.json")).is_file(),
+        "image_calibration_available": _image_calibration_status() == "available",
     }
+
+
+def _image_calibration_status() -> str:
+    from evox.deployment.production import image_calibration_status
+
+    checkpoint = os.getenv("EVOX_IMAGE_CHECKPOINT", "src/evox/assets/cifar10_classifier.pt")
+    calibration = os.getenv("EVOX_IMAGE_CALIBRATION", "src/evox/assets/cifar10_calibration_phase37.json")
+    return image_calibration_status(checkpoint, calibration)
 
 
 def predict_evox_image(model: EVOX, file_obj: Any) -> ImageClassificationPrediction:

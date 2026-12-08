@@ -43,7 +43,7 @@ spec:
             - name: EVOX_IMAGE_CHECKPOINT
               value: /app/src/evox/assets/cifar10_classifier.pt
             - name: EVOX_IMAGE_CALIBRATION
-              value: /app/src/evox/assets/cifar10_calibration_phase27.json
+              value: /app/src/evox/assets/cifar10_calibration_phase37.json
             - name: EVOX_TEXT_CHECKPOINT
               value: /app/models/ag_news_text.pt
             - name: EVOX_TEXT_VOCABULARY

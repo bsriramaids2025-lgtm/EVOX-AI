@@ -14,6 +14,12 @@ from evox.evaluation.protocol import (
     EvaluationResult,
     ProtocolError,
 )
+from evox.evaluation.phase37 import (
+    calibrated_confidence_threshold,
+    load_fashion_mnist_test,
+    reconstruct_phase26_train_validation_indices,
+    split_cifar10_calibration_test_indices,
+)
 
 __all__ = [
     "BaseEvaluationProtocol",
@@ -24,7 +30,11 @@ __all__ = [
     "ProtocolError",
     "TemperatureScaler",
     "brier_score",
+    "calibrated_confidence_threshold",
     "compute_classification_metrics",
     "expected_calibration_error",
+    "load_fashion_mnist_test",
     "ood_auroc",
+    "reconstruct_phase26_train_validation_indices",
+    "split_cifar10_calibration_test_indices",
 ]

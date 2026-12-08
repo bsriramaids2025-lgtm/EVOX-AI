@@ -10,4 +10,4 @@ vocab_size: 5000
 max_length: 32
 checkpoint_path: null
 image_checkpoint_path: src/evox/assets/cifar10_classifier.pt
-image_calibration_path: src/evox/assets/cifar10_calibration_phase27.json
+image_calibration_path: src/evox/assets/cifar10_calibration_phase37.json

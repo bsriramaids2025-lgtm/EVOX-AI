@@ -2,24 +2,24 @@
 
 | Field | Value |
 |---|---|
-| Phase | 36 — Final Integration, Quality Assurance and Release Preparation |
+| Phase | 37 — Reliable Image Confidence Calibration & OOD Validation |
 | Audit date | 2026-12-08 |
-| Source baseline | `0c666e2bcaf7a2e07c2a576d9a0fb0bbc0e97050` (Phase 35) |
-| Final QA host | Windows, Python 3.11.15, CPU-only PyTorch |
+| Source baseline | `3d886ba49142bbd241a148b42fff2ee87b845055` (Phase 36) |
+| QA host | Windows, Python 3.11.15, CPU-only PyTorch |
 
 ## Project objective and status
 
 EVOX-AI is a research framework and local application for image, audio, text,
 and video classification, multimodal representation/fusion experiments,
 retrieval, explanation methods, and continual-learning components. Phase 36
-audited and integrated the original repository, exercised the locally available
-trained checkpoints and services, documented quality evidence and gaps, and
-prepared release documentation. This is a release-preparation result, not a
+audited and integrated the original repository. Phase 37 calibrated the actual
+Phase 26 image checkpoint, tested OOD behavior on a permitted real dataset, and
+integrated checkpoint-bound confidence into the core/API/UI. This is not a
 claim that every research feature is validated or that the app has been
 deployed to the cloud.
 
-The original GitHub repository and its history are preserved. Phase 36 uses
-Codex as the primary implementation agent.
+The original GitHub repository and its history are preserved. Codex is the
+primary implementation agent for this phase.
 
 ## Architecture
 
@@ -45,7 +45,7 @@ deployment flow.
 | 17–24: image/audio/text/video representations, alignment, reasoning, optimization and integration | Implemented as research components with tests and experiment reports. They do not imply production-grade semantic quality across modalities. |
 | 25 and 25.1: Streamlit application and application audit | Implemented; API/UI paths are exercised locally. |
 | 26: trained CIFAR-10 vision | Checkpoint loaded and evaluated on all 10,000 official test images. Top-1 79.34%, top-5 99.12%, loss 0.5888. |
-| 27: confidence calibration and OOD | Code and tests exist, but the recorded experiment used a fresh random encoder/head and random noise. No checkpoint-bound calibration artifact is available; trained-model calibration and OOD metrics are **unverified**. |
+| 27: original confidence calibration/OOD | Its saved experiment used a random encoder/head and random noise; those results remain invalid. Phase 37 supersedes them with a trained Phase 26 checkpoint evaluation. |
 | 28: audio intelligence | Trained checkpoint and API/UI inference are available locally. Re-evaluation is weak (8.0% accuracy on the 175-example test subset); do not describe it as a useful classifier. |
 | 29 and 29.1: video intelligence/training | Trained checkpoint and API/UI inference work locally. Seven held-out clips from five classes yielded 28.57% accuracy; all predicted labels were `BabyCrawling`. This is weak and highly limited evidence. |
 | 30: multi-seed image evaluation | Bounded runs are recorded. Their 30.16% mean is not comparable to the Phase 26 full official test evaluation. |
@@ -55,6 +55,7 @@ deployment flow.
 | 34: advanced continual learning | Replay/EWC code and unit tests exist. The CIFAR-10 benchmark is **INCOMPLETE** and has no results. It was not downloaded or run during Phase 36. |
 | 35: production cloud preparation | Environment-backed settings, FastAPI probes, Docker/Compose and Cloud Run manifests are present. Local API/UI health checks passed. Docker image builds and remote cloud deployment remain **unverified**. |
 | 36: integration and QA | Locally available checkpoints and API/UI startup were exercised; test results and limitations are recorded in [the final test report](FINAL_TEST_REPORT.md). |
+| 37: reliable image calibration/OOD | Actual trained checkpoint loaded; calibration, validation, final-test and OOD partitions separated; checkpoint-bound artifact integrated into core/API/UI. Calibration metrics improve; OOD quality is weak. See [Phase 37 report](PHASE37_RELIABLE_IMAGE_CALIBRATION_OOD.md). |
 
 The per-phase documents remain the detailed implementation history. The
 [master roadmap](PROJECT_ROADMAP.md) lists evidence gaps and follow-on work.
@@ -89,16 +90,19 @@ not estimates and are not extrapolated to other data or deployment hardware.
 
 | Modality/task | Data and split | Measured result | Interpretation |
 |---|---|---|---|
-| Image: CIFAR-10 classifier | Official CIFAR-10 test partition, 10,000 images; checkpoint selected using 45,000 train / 5,000 validation images | 79.34% top-1, 99.12% top-5, loss 0.5888 | Usable benchmark classifier for CIFAR-10-sized inputs; calibration/OOD is not verified. |
+| Image: CIFAR-10 classifier | Official CIFAR-10 test partition, 10,000 images; checkpoint selected using 45,000 train / 5,000 validation images | Phase 26: 79.34% top-1, 99.12% top-5, loss 0.5888 | Trained checkpoint; Phase 37 calibrated its confidence. |
 | Text: AG News | 500-example held-out test subset | 68.2% accuracy, 68.3% macro F1 | Actual trained checkpoint evaluated; subset metric only. |
 | Audio: Speech Commands | 175-example speaker-disjoint test subset, 35 classes | 8.0% accuracy, 3.89% macro F1 | Weak; near the 2.86% uniform-class chance reference in top-1 accuracy. |
 | Video: UCF101 | 7 held-out clips, five selected classes | 28.57% accuracy, 8.89% macro F1 | Weak; all seven predictions were the same class; top-5 over five classes is uninformative. |
 | Multimodal reasoning/retrieval | Fashion Product Images, 1,000 train / 250 validation / 250 test pairs | Cross-attention category accuracy 84.8%; I2T R@10 12.0%; T2I R@10 10.8% | Exploratory: hashed text vectors, frozen random image encoder, small split. |
+| Phase 37 CIFAR-10 validation | 5,000 examples from the Phase 26 official-training validation partition | ECE 0.02653→0.00698; NLL 0.56374→0.56008; Brier 0.27752→0.27623; accuracy 80.06% unchanged | Temperature fit on a separate 2,000-example calibration subset only. |
+| Phase 37 CIFAR-10 final test | 8,000 remaining official CIFAR-10 test examples | ECE 0.02275→0.00968; NLL 0.59386→0.59164; Brier 0.29070→0.28977; accuracy 79.41% unchanged | This run's calibration and test indices are disjoint; the full official test set appeared in earlier reported evaluation. |
+| Phase 37 Fashion-MNIST OOD | 10,000 official test images | AUROC 0.68157 raw / 0.67883 calibrated; 12.26% OOD detection after calibration | Weak OOD separation at the 95% target ID-coverage threshold. |
 
-The Phase 27 saved comparison metrics are excluded because they came from a
-new random model, not the Phase 26 checkpoint. Phase 34 benchmark metrics are
-absent. Historical Phase 21 and Phase 31 values are labeled in the test report
-and were not rerun. See [known limitations](KNOWN_LIMITATIONS.md).
+The original Phase 27 saved comparison metrics are excluded because they came
+from a new random model, not the Phase 26 checkpoint. Phase 34 benchmark metrics
+are absent. Historical Phase 21 and Phase 31 values are labeled in the test
+report and were not rerun. See [known limitations](KNOWN_LIMITATIONS.md).
 
 ## Dataset details
 
@@ -115,6 +119,14 @@ and were not rerun. See [known limitations](KNOWN_LIMITATIONS.md).
   12 training and 7 test clips. This is not a full UCF101 benchmark.
 - **Fashion Product Images:** Phase 32 uses 1,000/250/250 train/validation/test
   pairs; image features are random-initialized and text is hashed.
+- **Fashion-MNIST:** Phase 37 uses its official 10,000-example test partition
+  as OOD data; only the test image and label archives were fetched. The source
+  repository reports MIT licensing and official file checksums; provenance and
+  reuse conditions are linked in the [Phase 37 report](PHASE37_RELIABLE_IMAGE_CALIBRATION_OOD.md).
+- **Phase 37 CIFAR-10 splits:** reconstructs Phase 26's 45,000/5,000
+  train/validation assignment (seed 2026); 2,000 examples (200/class) from the
+  official test batch fit temperature/threshold, and 8,000 remaining test
+  examples report final metrics (seed 3701). No split indices overlap.
 - CIFAR-10, AG News and UCF101 reuse/redistribution terms are not verified in
   the project records. Speech Commands declares CC BY 4.0; retain attribution
   and verify applicable terms before distribution. Do not commit datasets.
@@ -136,7 +148,7 @@ pip install -e . --no-deps
 ```
 
 For another supported OS or GPU, choose a compatible PyTorch wheel for that
-environment. EVOX model code supports CPU fallback; this Phase 36 verification
+environment. EVOX model code supports CPU fallback; this Phase 37 verification
 ran on CPU.
 
 ```powershell
@@ -166,8 +178,9 @@ routes include:
 - `GET /health`, `GET /health/live`, `GET /health/ready`.
 - `GET /models` (reports configured/available local model artifacts).
 - `POST /predict/image`: multipart image upload; response includes class,
-  confidence, top-five values and latency. Calibrated confidence/OOD fields
-  appear only if a compatible calibration artifact is installed.
+  raw and calibrated confidence, temperature, top-five values, latency, OOD
+  threshold and warning. Calibration/OOD fields appear only if a compatible
+  artifact is present and its checkpoint SHA matches.
 - `POST /predict/text`: JSON `{"texts":["example news text"]}`; needs the
   trained checkpoint and its vocabulary.
 - `POST /predict/audio` and `POST /predict/video`: multipart file uploads;
@@ -198,11 +211,20 @@ about 49.8 MiB after loading/running all four paths in an already imported
 process; this is not a container limit test. Full test counts, warnings,
 startup/health outcomes and benchmark provenance are in the final test report.
 
+Phase 37 evaluated 25,000 images in 16.45 seconds on CPU (batch size 256, six
+threads). One actual API cold/warm request pair completed in 40.75/6.56 ms; the
+model-reported forward times were 4.21/2.50 ms. Repeated predictions preserved
+class, raw/calibrated confidence and OOD fields. These are host-specific smoke
+observations, not deployment SLOs.
+
 ## Limitations and next research directions
 
-Calibration/OOD must be redone against the trained image checkpoint with
-strictly disjoint calibration and final-test/OOD datasets. Improve the audio
-and video datasets, class balance, training and evaluation size. Train and
+Phase 37 validates calibration on the trained checkpoint, but OOD detection is
+weak: AUROC 0.67883 and 12.26% Fashion-MNIST detection at the chosen threshold.
+Only one OOD dataset was evaluated. The final CIFAR-10 test subset is disjoint
+from calibration in this run, but the full official test set was summarized
+historically. Improve the audio and video datasets, class balance, training
+and evaluation size. Train and
 validate generic fusion heads and semantic encoders on genuinely paired
 multimodal data. Run Phase 34 with locally available data and report replay/EWC
 retention. Connect explanation methods to trained checkpoints and verify their

@@ -1,20 +1,28 @@
-# EVOX-AI Complete Project Report (Phases 01–36)
+# EVOX-AI Complete Project Report (Phases 01–37)
 
-Updated 2026-12-08. This report supersedes the Phase 35 summary and reconciles
-the final local audit with historical phase reports.
+Updated 2026-12-08. This report supersedes the Phase 36 summary and reconciles
+the trained-checkpoint Phase 37 calibration/OOD evaluation with earlier
+historical reports.
 
 ## Release status
 
-- **Phase 36 final integration and QA:** complete for the local, available
-  environment. Full pytest suite: 191 passed, 2 CUDA-only tests skipped on the
-  CPU-only host. API and Streamlit local health checks passed; available
-  image/text/audio/video checkpoint routes returned predictions.
+- **Phase 36 final integration and QA:** complete for the local environment;
+  see the final report and test report for the Phase 36 snapshot.
+- **Phase 37 confidence calibration/OOD:** completed against the actual Phase
+  26 checkpoint. Final-test ECE improved 0.02275→0.00968, NLL
+  0.59386→0.59164 and Brier 0.29070→0.28977 with unchanged 79.41% accuracy.
+  Fashion-MNIST OOD AUROC was 0.68157 raw and 0.67883 calibrated; OOD detection
+  at the target 95% ID coverage was only 12.26%, so OOD behavior remains weak.
+- **Full tests after Phase 37:** 203 passed, 2 skipped (205 collected) in
+  43.12 seconds on the CPU verification host; both skips require CUDA.
 - **Cloud deployment:** prepared, not deployed. Docker build/Compose and Cloud
   Run remain unverified. No deployed URL is claimed.
 - **Phase 34 continual-learning benchmark:** **INCOMPLETE**, no benchmark
   values claimed, and the Phase 34 data download was not retried.
-- **Phase 27 calibration/OOD:** unverified for the trained CIFAR-10 checkpoint;
-  the saved experiment used a fresh random model and synthetic random noise.
+- **Original Phase 27 calibration/OOD metrics:** invalid for the trained model;
+  they came from random weights and synthetic noise. Phase 37 supersedes those
+  results with a trained-checkpoint, data-separated evaluation. Its OOD AUROC
+  is modest and detection rate low.
 - **Phase 33 explainability:** execution smoke tests only; the saved results do
   not explain the deployed trained models.
 
@@ -46,8 +54,8 @@ execution, API, model, dataset, metric and roadmap details.
 - **Phase 25 and 25.1:** Streamlit application and application audit with
   trained AG News inference.
 - **Phases 26–27:** trained CIFAR-10 image model and calibration/OOD code; the
-  image model metrics are verified, but Phase 27 calibration/OOD validity is
-  not verified against that trained model.
+  image model metrics are verified. Phase 27's original experiment was
+  invalid; Phase 37 provides the valid trained-checkpoint calibration run.
 - **Phases 28–29.1:** trained audio/video checkpoints and application/API
   inference. Locally measured audio/video quality is weak and based on small
   evaluation subsets.
@@ -60,6 +68,10 @@ execution, API, model, dataset, metric and roadmap details.
   configuration; no container build or remote deployment verified.
 - **Phase 36:** final audit, model and API/UI checks, corrected integration
   warnings, final documentation and release preparation.
+- **Phase 37:** real-checkpoint temperature scaling, separate calibration,
+  validation and final-test data, Fashion-MNIST OOD evaluation, calibrated
+  confidence in core/API/UI, reproducible metrics, and plots. OOD quality is
+  explicitly limited; see the Phase 37 report.
 
 ## Principal measured results
 
@@ -79,19 +91,21 @@ execution, API, model, dataset, metric and roadmap details.
 | 31: ONNX | Saved max abs diff 2.24e-8; batch-32 PT 2.38 ms, ONNX 0.94 ms | Historical saved report, not rerun and not wired into API. |
 | 32: Fashion product reasoning/retrieval | Cross-attention accuracy 84.8%; I2T R@10 12.0%; T2I R@10 10.8% | Reproduced on 250 pairs; hashed text and frozen random image features, exploratory only. |
 | 34: continual learning | No score | Benchmark **INCOMPLETE**. |
+| 37: trained-checkpoint CIFAR-10 calibration | Temperature 0.905331; final-test ECE 0.02275→0.00968, NLL 0.59386→0.59164, Brier 0.29070→0.28977; accuracy 79.41% unchanged | 2,000 calibration / 5,000 Phase 26 validation / 8,000 final test; Fashion-MNIST OOD AUROC 0.68157 raw / 0.67883 calibrated, with 12.26% calibrated OOD detection at 95% target ID coverage. Final test is disjoint for this run but was part of an earlier full-test summary. |
 
-For full Phase 36 measurements, dataset/split definitions, latency data,
-warnings and exact test outcome, see [FINAL_TEST_REPORT.md](FINAL_TEST_REPORT.md).
+For full Phase 36/37 measurements, dataset/split definitions, latency data,
+warnings and exact test outcome, see [FINAL_TEST_REPORT.md](FINAL_TEST_REPORT.md)
+and [PHASE37_RELIABLE_IMAGE_CALIBRATION_OOD.md](PHASE37_RELIABLE_IMAGE_CALIBRATION_OOD.md).
 
 ## Limitations and roadmap
 
-Generic EVOX fusion still has no trained shared checkpoint. Phase 27 calibration
-and OOD detection, Phase 33 trained-model explanations, and Phase 34 benchmark
-quality are unverified or incomplete. The audio/video classifiers are weak;
+Generic EVOX fusion still has no trained shared checkpoint. Phase 37 confidence
+calibration is measured, but OOD detection remains weak; Phase 33 trained-model
+explanations and Phase 34 benchmark quality are unverified or incomplete. The audio/video classifiers are weak;
 reasoning and retrieval rely on non-semantic/random features. Optional model
 artifacts are not versioned. Docker and cloud deployment were not verified.
 
-Follow [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md) for phases 37–40: valid
-checkpoint-bound calibration/OOD, Phase 34 benchmark using only locally
-available data, container and real Cloud Run verification, and operational
+Follow [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md) for Phases 38–41: the Phase 34
+benchmark using only locally available data, container and real Cloud Run
+verification, model quality and explainability improvements, and operational
 observability/load evaluation.

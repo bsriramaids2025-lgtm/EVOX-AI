@@ -96,13 +96,14 @@ def create_app(engines: dict[str, Any] | None = None, *, settings=None):
     @app.get("/health/ready")
     def ready() -> dict[str, Any]:
         from pathlib import Path
+        from evox.deployment.production import image_calibration_status
 
         image_ready = Path(config.image_checkpoint).is_file()
         return {
             "status": "ready",
             "models": {
                 "image": "available" if image_ready else "unavailable",
-                "image_calibration": "available" if Path(config.image_calibration).is_file() else "unavailable",
+                "image_calibration": image_calibration_status(config.image_checkpoint, config.image_calibration),
                 "text": "available" if Path(config.text_checkpoint).is_file() and Path(config.text_vocabulary).is_file() else "unavailable",
                 "audio": "available" if Path(config.audio_checkpoint).is_file() else "unavailable",
                 "video": "available" if Path(config.video_checkpoint).is_file() else "unavailable",
@@ -116,13 +117,17 @@ def create_app(engines: dict[str, Any] | None = None, *, settings=None):
 
         paths = {
             "image": (config.image_checkpoint,),
-            "image_calibration": (config.image_calibration,),
             "text": (config.text_checkpoint, config.text_vocabulary),
             "audio": (config.audio_checkpoint,),
             "video": (config.video_checkpoint,),
         }
         models = {name: "available" if all(Path(path).is_file() for path in required) else "unavailable"
                   for name, required in paths.items()}
+        from evox.deployment.production import image_calibration_status
+
+        models["image_calibration"] = image_calibration_status(
+            config.image_checkpoint, config.image_calibration
+        )
         models.update({name: "available" for name in registry})
         return {"models": sorted(models), "status": models}
 
@@ -166,6 +171,10 @@ def create_app(engines: dict[str, Any] | None = None, *, settings=None):
         except FileNotFoundError as exc:
             raise HTTPException(status_code=503, detail="Image classifier checkpoint is unavailable.") from exc
         except ValueError as exc:
+            from evox.vision import CalibrationArtifactError
+
+            if isinstance(exc, CalibrationArtifactError):
+                raise HTTPException(status_code=503, detail="Image calibration artifact is incompatible.") from exc
             raise HTTPException(status_code=422, detail="Image could not be decoded or is incompatible.") from exc
         except Exception as exc:
             log.exception("image_inference_failed")
@@ -174,6 +183,8 @@ def create_app(engines: dict[str, Any] | None = None, *, settings=None):
             "status": "ok", "class_id": result.class_id, "predicted_class": result.predicted_class,
             "confidence": result.confidence,
             "calibrated_confidence": getattr(result, "calibrated_confidence", None),
+            "temperature": getattr(result, "temperature", None),
+            "ood_threshold": getattr(result, "ood_threshold", None),
             "is_ood": getattr(result, "is_ood", None), "top5": list(result.top5),
             "latency_ms": result.latency_ms,
         }

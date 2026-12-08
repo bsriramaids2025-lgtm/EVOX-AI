@@ -242,9 +242,24 @@ the [final project report](docs/FINAL_EVOX_AI_REPORT.md),
 [architecture](docs/FINAL_ARCHITECTURE.md),
 [test report](docs/FINAL_TEST_REPORT.md), and
 [known limitations](docs/KNOWN_LIMITATIONS.md). Phase 27 calibration/OOD
-results and Phase 33 explainability scores are explicitly marked as synthetic
-or unavailable where they do not verify the trained models. Codex was the
-primary implementation agent for Phase 36.
+results from its original random-model experiment remain invalid, and Phase 33
+explainability scores remain synthetic. Codex was the primary implementation
+agent for Phase 36.
+
+## Reliable Image Calibration and OOD Validation (Phase 37)
+
+Phase 37 calibrates the actual Phase 26 CIFAR-10 checkpoint with disjoint
+calibration, validation, and final-test indices, and evaluates OOD detection on
+the licensed Fashion-MNIST test split. Final-test ECE improved from 0.02275 to
+0.00968, NLL from 0.59386 to 0.59164, and Brier score from 0.29070 to 0.28977;
+accuracy remained 79.41%. Fashion-MNIST OOD AUROC was 0.68157 before and 0.67883
+after scaling, with only 12.26% of OOD samples detected at the chosen 95% ID
+coverage threshold. This does not establish reliable general OOD detection.
+The experiment requires local data and never downloads automatically. See
+[Phase 37 protocol and results](docs/PHASE37_RELIABLE_IMAGE_CALIBRATION_OOD.md),
+[metrics JSON](docs/PHASE37_CALIBRATION_OOD_METRICS.json), and the committed
+[reliability](docs/assets/phase37_reliability.png) and
+[OOD ROC](docs/assets/phase37_ood_roc.png) plots.
 
 ## Real Dataset Experiments (Phase 10)
 
@@ -262,7 +277,7 @@ datasets. The independent tasks do not demonstrate cross-modal understanding.
 
 ## Development Workflow
 
-- **Primary Implementation (Phase 36):** Codex
+- **Primary Implementation (Phases 36–37):** Codex
 - **Earlier Phase Contributions:** Antigravity and other contributors, as noted in the repository history
 - **Architecture & Technical Review:** ChatGPT
 - **Version Control:** GitHub (`main` branch)

@@ -2,10 +2,16 @@
 
 ## Model quality and evidence
 
-- **Image calibration/OOD:** no checkpoint-bound calibration artifact is
-  installed. The saved Phase 27 experiment trained a fresh random encoder/head
-  and used uniform noise as OOD input; its metrics do not validate the Phase 26
-  model. Confidence calibration and real OOD detection remain unverified.
+- **Image OOD quality:** Phase 37's checkpoint-bound temperature calibration
+  improved final-test ECE/NLL/Brier (0.02275→0.00968, 0.59386→0.59164,
+  0.29070→0.28977). Fashion-MNIST OOD AUROC was 0.67883 after scaling
+  (0.68157 before), and only 12.26% of OOD examples were flagged at a threshold
+  targeting 95% ID coverage. This is weak and specific to one OOD dataset; do
+  not claim robust detection for unfamiliar images generally.
+- **Phase 27 original results:** its random encoder/head and uniform-noise
+  experiment remains invalid. Phase 37 supersedes it using the real trained
+  Phase 26 checkpoint. The final CIFAR-10 split is disjoint from calibration
+  within Phase 37 but was included in prior full-test summaries.
 - **Audio:** the 35-class Speech Commands model scored 8.0% top-1 / 3.9% macro F1
   on its 175-sample test subset. This is weak performance; labels are
   experimental. Inference is CPU-capable.
@@ -36,8 +42,10 @@
 ## Application and deployment
 
 - Optional checkpoints are local ignored artifacts. A clean Git checkout does
-  not contain text/audio/video model weights, the CIFAR-10 checkpoint, or the
-  calibration JSON. The runtime reports missing optional artifacts.
+  not contain text/audio/video model weights or the CIFAR-10 checkpoint. The
+  small calibration JSON is committed and bound to a specific checkpoint SHA;
+  it cannot be used with other/missing image weights. The runtime reports
+  missing optional artifacts or a checkpoint mismatch.
 - The API’s text, audio, and video endpoints require their configured artifacts;
   generic text returns 404 when the trained checkpoint/vocabulary are absent.
 - Docker CLI/Compose is unavailable in the implementation host. Docker image
@@ -63,7 +71,10 @@
   attribution. Do not commit or redistribute raw data without confirming
   terms.
 - Phase 26 used the official CIFAR-10 training partition split 45,000/5,000 and
-  the official 10,000-image test set. Phase 25.1 used 2,000 AG News train and
+  the official 10,000-image test set. Phase 37 reserved 2,000 CIFAR test
+  examples for calibration and 8,000 for a disjoint final evaluation, while
+  reconstructing the Phase 26 5,000-example validation set. The full official
+  test set had previously been summarized. Phase 25.1 used 2,000 AG News train and
   500 test examples. Phase 28 used 700/175/175 speaker-disjoint Speech Commands
   samples. Phase 29 used 12/7 UCF101 clips in five classes. Phase 32 used 1,000
   train / 250 validation / 250 test Fashion Product Images pairs.

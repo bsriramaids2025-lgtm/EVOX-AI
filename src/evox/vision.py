@@ -128,6 +128,10 @@ class ImageCalibration:
             raise ValueError("target_id_coverage must be within (0,1).")
 
 
+class CalibrationArtifactError(ValueError):
+    """Raised when calibration metadata is invalid or bound to other weights."""
+
+
 def _validate_logits_labels(logits: torch.Tensor, labels: torch.Tensor) -> None:
     if logits.ndim != 2 or logits.shape[0] == 0 or logits.shape[1] < 2:
         raise ValueError("logits must have shape (N, C) with N > 0 and C >= 2.")
@@ -235,19 +239,28 @@ def load_image_calibration(
     checkpoint_path: str | Path | None = None,
 ) -> ImageCalibration:
     """Load calibration metadata and optionally bind it to model weights."""
-    payload = json.loads(Path(path).read_text(encoding="utf-8"))
-    if payload.get("format_version") != 1 or payload.get("method") != "temperature_scaling":
-        raise ValueError("Unsupported image calibration artifact.")
-    calibration = ImageCalibration(
-        temperature=float(payload["temperature"]),
-        ood_threshold=float(payload["ood_threshold"]),
-        target_id_coverage=float(payload.get("target_id_coverage", 0.95)),
-        checkpoint_sha256=str(payload.get("checkpoint_sha256", "")),
-    )
+    try:
+        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+        if (
+            not isinstance(payload, dict)
+            or payload.get("format_version") != 1
+            or payload.get("method") != "temperature_scaling"
+        ):
+            raise CalibrationArtifactError("Unsupported image calibration artifact.")
+        calibration = ImageCalibration(
+            temperature=float(payload["temperature"]),
+            ood_threshold=float(payload["ood_threshold"]),
+            target_id_coverage=float(payload.get("target_id_coverage", 0.95)),
+            checkpoint_sha256=str(payload.get("checkpoint_sha256", "")),
+        )
+    except CalibrationArtifactError:
+        raise
+    except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError, AttributeError) as exc:
+        raise CalibrationArtifactError("Invalid image calibration artifact.") from exc
     if checkpoint_path is not None:
         observed = file_sha256(checkpoint_path)
         if not calibration.checkpoint_sha256 or calibration.checkpoint_sha256 != observed:
-            raise ValueError("Calibration artifact does not match the configured CIFAR-10 checkpoint.")
+            raise CalibrationArtifactError("Calibration artifact does not match the configured CIFAR-10 checkpoint.")
     return calibration
 
 
