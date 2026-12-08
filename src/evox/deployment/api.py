@@ -13,7 +13,7 @@ def create_app(engines: dict[str, Any] | None = None, *, settings=None):
     try:
         from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile
         from fastapi.middleware.cors import CORSMiddleware
-        from fastapi.responses import Response
+        from fastapi.responses import JSONResponse, Response
         from pydantic import BaseModel, Field
     except ImportError as exc:
         raise ImportError("FastAPI and python-multipart are required for the REST API.") from exc
@@ -99,16 +99,18 @@ def create_app(engines: dict[str, Any] | None = None, *, settings=None):
         from evox.deployment.production import image_calibration_status
 
         image_ready = Path(config.image_checkpoint).is_file()
-        return {
-            "status": "ready",
+        calibration = image_calibration_status(config.image_checkpoint, config.image_calibration)
+        ready = image_ready and calibration != "incompatible"
+        return JSONResponse(status_code=200 if ready else 503, content={
+            "status": "ready" if ready else "not_ready",
             "models": {
                 "image": "available" if image_ready else "unavailable",
-                "image_calibration": image_calibration_status(config.image_checkpoint, config.image_calibration),
+                "image_calibration": calibration,
                 "text": "available" if Path(config.text_checkpoint).is_file() and Path(config.text_vocabulary).is_file() else "unavailable",
                 "audio": "available" if Path(config.audio_checkpoint).is_file() else "unavailable",
                 "video": "available" if Path(config.video_checkpoint).is_file() else "unavailable",
             },
-        }
+        })
 
     @app.get("/models")
     def list_models(authorization: str | None = Header(default=None)) -> dict[str, Any]:

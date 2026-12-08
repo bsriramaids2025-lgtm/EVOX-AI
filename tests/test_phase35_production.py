@@ -38,8 +38,10 @@ def test_health_readiness_and_legacy_routes(tmp_path):
     client = TestClient(create_app(settings=settings))
     assert client.get("/health").json() == {"status": "ok"}
     assert client.get("/health/live").json() == {"status": "alive"}
-    ready = client.get("/health/ready").json()
-    assert ready["status"] == "ready"
+    ready_response = client.get("/health/ready")
+    assert ready_response.status_code == 503
+    ready = ready_response.json()
+    assert ready["status"] == "not_ready"
     assert ready["models"]["image"] == "unavailable"
     assert ready["models"]["audio"] == "unavailable"
     assert client.get("/docs").status_code == 200
@@ -47,10 +49,27 @@ def test_health_readiness_and_legacy_routes(tmp_path):
     assert client.post("/predict/text", json={"texts": []}).status_code == 422
 
 
+def test_optional_modalities_do_not_block_image_readiness(tmp_path):
+    checkpoint = tmp_path / "image.pt"
+    checkpoint.write_bytes(b"checkpoint-present")
+    settings = ProductionSettings(
+        image_checkpoint=str(checkpoint), image_calibration=str(tmp_path / "missing.json"),
+        text_checkpoint=str(tmp_path / "missing-text.pt"), text_vocabulary=str(tmp_path / "missing-vocab.json"),
+        audio_checkpoint=str(tmp_path / "missing-audio.pt"), video_checkpoint=str(tmp_path / "missing-video.pt"),
+    )
+    response = TestClient(create_app(settings=settings)).get("/health/ready")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ready"
+    assert response.json()["models"]["text"] == "unavailable"
+    assert response.json()["models"]["audio"] == "unavailable"
+    assert response.json()["models"]["video"] == "unavailable"
+
+
 def test_auth_and_text_inference():
     settings = ProductionSettings(api_token="secret-test")
     client = TestClient(create_app(engines={"text": object()}, settings=settings))
     assert client.get("/models").status_code == 401
+    assert client.get("/models", headers={"Authorization": "Bearer incorrect"}).status_code == 401
     headers = {"Authorization": "Bearer secret-test"}
     assert client.get("/models", headers=headers).json()["models"] == [
         "audio", "image", "image_calibration", "text", "video"
@@ -90,6 +109,22 @@ def test_upload_limit_is_bounded():
     client = TestClient(create_app(settings=settings))
     response = client.post("/predict/image", files={"file": ("large.png", b"x" * 9, "image/png")})
     assert response.status_code == 413
+
+
+def test_image_cache_key_changes_when_artifact_replaced(monkeypatch, tmp_path):
+    from evox.deployment import production
+
+    checkpoint = tmp_path / "same.pt"
+    calibration = tmp_path / "calibration.json"
+    checkpoint.write_bytes(b"version-one")
+    calibration.write_bytes(b"cal-one")
+    keys = []
+    monkeypatch.setattr(production, "_load_image_model", lambda *args: keys.append(args[3:]) or object())
+    production.load_image_model(str(checkpoint), str(calibration), "config.yaml")
+    checkpoint.write_bytes(b"version-two")
+    calibration.write_bytes(b"cal-two")
+    production.load_image_model(str(checkpoint), str(calibration), "config.yaml")
+    assert keys[0] != keys[1]
 
 
 def test_text_endpoint_uses_available_checkpoint(monkeypatch, tmp_path):

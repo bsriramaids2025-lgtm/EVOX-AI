@@ -175,7 +175,7 @@ def test_readiness_reports_calibration_checkpoint_mismatch(tmp_path) -> None:
     }), encoding="utf-8")
     settings = ProductionSettings(image_checkpoint=str(checkpoint), image_calibration=str(calibration))
     response = TestClient(create_app(settings=settings)).get("/health/ready")
-    assert response.status_code == 200
+    assert response.status_code == 503
     assert response.json()["models"]["image"] == "available"
     assert response.json()["models"]["image_calibration"] == "incompatible"
 

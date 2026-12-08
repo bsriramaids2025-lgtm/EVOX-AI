@@ -1,6 +1,6 @@
 # EVOX-AI Master Roadmap
 
-Updated for Phase 38 on 2026-12-08.
+Updated for Phase 39 verification on 2026-12-08.
 
 ## Completed implementation phases
 
@@ -21,6 +21,12 @@ replay and Online EWC.
 - **Phase 35 deployment: configuration complete, remote deployment unverified.**
   Docker CLI was unavailable on the implementation host; no cloud credentials
   or deployed service were used.
+- **Phase 39 deployment verification:** local API readiness, auth, artifact,
+  upload and image inference checks are documented in
+  `PHASE39_DEPLOYMENT_VERIFICATION.md`. Docker verification remains blocked by
+  the unavailable Docker executable. Cloud deployment was not attempted;
+  Cloud Run artifact provisioning and project-specific values remain operator
+  prerequisites.
 - Optional text/audio/video checkpoints and decoders remain environment-owned
   artifacts; production responses must indicate when they are unavailable.
 - **Phase 27's original calibration/OOD results remain invalid** because its
@@ -38,13 +44,9 @@ replay and Online EWC.
 
 ## Next phases
 
-1. **Phase 39 — Deployment release verification:** build and scan the production
-   images, validate model artifact provisioning, deploy to a billing-enabled
-   Cloud Run project, verify health/inference from public endpoints, and record
-   actual URLs and costs only after measurement.
-2. **Phase 40 — Model quality and multimodal evaluation:** improve audio/video
+1. **Phase 40 — Model quality and multimodal evaluation:** improve audio/video
    quality, train a real generic fusion head on paired data, and validate
    explainability methods against trained checkpoints.
-3. **Phase 41 — Observability and load evaluation:** add request-level metrics,
+2. **Phase 41 — Observability and load evaluation:** add request-level metrics,
    resource limits and rate controls, then report CPU latency and concurrency
    behavior using a reproducible workload.

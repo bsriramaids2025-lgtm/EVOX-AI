@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import hashlib
 import threading
 from dataclasses import dataclass
 from functools import lru_cache
@@ -80,7 +81,7 @@ def image_calibration_status(checkpoint: str, calibration: str) -> str:
 
 
 @lru_cache(maxsize=2)
-def _load_image_model(checkpoint: str, calibration: str, config_path: str):
+def _load_image_model(checkpoint: str, calibration: str, config_path: str, checkpoint_sha: str, calibration_sha: str):
     """Load a validated EVOX core once per resolved checkpoint pair."""
     from evox import EVOX
     import yaml
@@ -118,6 +119,16 @@ def _load_image_model(checkpoint: str, calibration: str, config_path: str):
 
 
 def load_image_model(checkpoint: str, calibration: str, config_path: str = "configs/evox.yaml"):
-    """Serialize first-load races and reuse the validated process-local model."""
+    """Cache by artifact contents so replacements at a stable path reload safely."""
+    def digest(path: str) -> str:
+        target = Path(path)
+        if not target.is_file():
+            return "missing"
+        hasher = hashlib.sha256()
+        with target.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                hasher.update(chunk)
+        return hasher.hexdigest()
+
     with _IMAGE_MODEL_LOAD_LOCK:
-        return _load_image_model(checkpoint, calibration, config_path)
+        return _load_image_model(checkpoint, calibration, config_path, digest(checkpoint), digest(calibration))
